@@ -125,7 +125,7 @@ footer{padding:26px 0 36px;text-align:center;font-size:13px;color:var(--mut)}foo
 </section>
 
 <section><div class="card" style="text-align:center"><h2 style="margin-bottom:6px">自社の製品で使いたい方へ</h2>
-<p>PHP が動くサーバーと、発行の窓口を動かすサーバーがあれば動くシステムです。ソースコードは MIT ライセンスで公開しています（<a href="https://github.com/katsushi2441/kpassport">GitHub</a>）。ラベルの設計、既存の製造番号の取り込み、本番の Polygon への切り替え、設置までご相談いただけます。</p>
+<p>PHP が動くサーバーと、発行の窓口を動かすサーバーがあれば動くシステムです。ソースコードは MIT ライセンスで公開しています（<a href="https://github.com/katsushi2441/kpassport">GitHub</a>）。設定の見本と置き方の手順書をまとめた導入一式は <a href="https://kappstore.exbridge.jp/app.php?id=a8d933a8f532fe88#ref=kpassport-demo">kappstore</a> でお求めいただけます。ラベルの設計、既存の製造番号の取り込み、本番の Polygon への切り替え、設置までご相談いただけます。</p>
 <p class="btns" style="justify-content:center;margin-top:12px"><a class="btn" href="https://exbridge.jp/contact.php?ref=kpassport-demo&amp;subject=<?= rawurlencode('「Kurage 製品パスポート」の導入について') ?>#form">導入について相談する</a></p></div></section>
 </main>
 <footer><a href="https://proto.exbridge.jp/">デモ一覧</a>　｜　<a href="https://exbridge.jp/">株式会社エクスブリッジ</a>
