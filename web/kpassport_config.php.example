@@ -2,7 +2,8 @@
 // Kurage 製品パスポートの設定。kpassport_config.php という名前で kpassport.php と同じ場所に置く。
 // このファイルには合言葉が入るので、公開のリポジトリに入れない。
 define('KP_ORG_NAME', 'サンプル株式会社');               // 画面と NFT の説明に出す、製品を出す会社の名前
-define('KP_PRODUCT_LABEL', '製品');                      // 画面での呼び方（「バッグ」「化粧品」「機器」など）
+define('KP_PRODUCT_LABEL', '製品');
+// define('KP_NFT_NAME', 'Kurage 製品パスポート');      // NFT の名前の頭（NFT の名前は「この文字 #番号｜製品名」）                      // 画面での呼び方（「バッグ」「化粧品」「機器」など）
 define('KP_ADMIN_PASS', 'ここに長い合言葉');             // 管理画面の合言葉
 define('KP_SECRET', 'ここに32文字以上のでたらめな文字列'); // 照合の記号の元。あとから変えると印刷済みの QR が「手入力」扱いになる
 define('KP_SIGNER_URL', 'https://example.com/kpassport-signer'); // 発行の窓口（signer/signer.mjs）の URL

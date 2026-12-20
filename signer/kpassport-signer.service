@@ -5,7 +5,8 @@ After=network-online.target
 [Service]
 WorkingDirectory=%h/work/kpassport
 EnvironmentFile=%h/work/kpassport/.env
-ExecStart=/home/kojima/.nvm/versions/node/v24.16.0/bin/node signer/signer.mjs
+# node の場所はサーバーに合わせて書き換える（nvm のときは which node の結果）
+ExecStart=/usr/bin/env node signer/signer.mjs
 Restart=on-failure
 RestartSec=5
 

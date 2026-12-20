@@ -4,5 +4,5 @@ artifacts/
 outputs/
 .env
 data/
-web/kp_config.php
-web/data/
+web/kpassport_config.php
+web/kpassport_data/

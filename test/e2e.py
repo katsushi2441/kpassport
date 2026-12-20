@@ -24,8 +24,9 @@ import urllib.request
 import http.cookiejar
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NODE_BIN = os.path.expanduser("~/.nvm/versions/node/v24.16.0/bin")
-ENV = dict(os.environ, PATH=NODE_BIN + os.pathsep + os.environ.get("PATH", ""))
+# node は PATH から探す。別の場所の node を使うときは KP_NODE_BIN にそのフォルダを書く
+NODE_BIN = os.environ.get("KP_NODE_BIN", "")
+ENV = dict(os.environ, PATH=(NODE_BIN + os.pathsep if NODE_BIN else "") + os.environ.get("PATH", ""))
 # hardhat の既定の試験用の鍵（公開されている。本物のチェーンでは使わない）
 ISSUER_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 USER_KEY = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
@@ -240,6 +241,10 @@ def run(tmp):
     st, _, pg = c.get(verify_url)
     check("照会: 記録に「譲渡」", "譲渡" in pg and "佐＊＊" in pg)
 
+    # 財布へ移す前に譲るリンクを作っておく（移したら取り消されること）
+    st, _, pg = b.get(owner2_url)
+    st, _, pg = b.post(owner2_url, {"csrf": csrf(pg), "act": "offer"})
+    pending_take = html.unescape(re.search(r'data-qr="([^"]+p=take[^"]+)"', pg).group(1))
     # 財布へ移す（署名を確かめてから送る）
     st, _, pg = b.get(owner2_url)
     m = re.search(r'var msg=("(?:[^"\\]|\\.)*")\.replace', pg)
@@ -258,8 +263,31 @@ def run(tmp):
     check("チェーン上の持ち主が財布に変わる", own["owner"].lower() == addr.lower() and not own["custody"], own)
     st, _, pg = c.get(verify_url)
     check("照会: 持ち主の財布にあります", "持ち主の財布にあります" in pg)
+    st, _, pg = Browser().get(pending_take)
+    check("財布へ移したら、前に作った譲るリンクは使えない", "使えません" in pg)
     st, _, pg = b.post(owner2_url, {"csrf": csrf(pg) or csrf(b.get(owner2_url)[2]), "act": "offer"})
     check("財布にある NFT は譲るリンクを作らない", "財布から相手の財布へ" in pg)
+
+    # 窓口の合言葉が盗まれたときの歯止め（画面を通さず、合言葉だけで直接呼ぶ）
+    def signer_post(path, body):
+        req = urllib.request.Request(f"http://127.0.0.1:{signer_port}{path}", data=json.dumps(body).encode(), headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"})
+        try:
+            r = urllib.request.urlopen(req, timeout=60); return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+    st, r = signer_post("/issue", {"serial": "KP-STOLEN-1", "to": addr})
+    health = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{signer_port}/health").read())
+    check("盗んだ合言葉で送り先を付けても、預かりの財布に発行される", st == 200 and r.get("to", "").lower() == health["custody"].lower(), r)
+    check("/health に手数料の財布の残り", isinstance(health.get("pol"), (int, float)) and health["pol"] > 0, health)
+    st, r = signer_post("/transfer", {"tokenId": str(r.get("tokenId")), "to": addr})
+    check("署名なしの移動は窓口が断る", st == 400, (st, r))
+    st, r = signer_post("/transfer", {"tokenId": "2", "to": addr, "message": msg, "signature": sig})
+    check("別の NFT 向けの署名では移動しない", st == 400, (st, r))
+    cc = json.loads(subprocess.run(["node", "test/contract_check.mjs", rpc, dep["contract"], ISSUER_KEY, USER_KEY, serial], cwd=ROOT, env=ENV, capture_output=True, text=True).stdout)
+    check("契約: 発行の会社以外は発行できない", cc["other_cannot_issue"], cc)
+    check("契約: 同じ製造番号の2つ目は出せない", cc["duplicate_reverts"], cc)
+    check("契約: 空の番号は出せない", cc["empty_reverts"], cc)
+    check("契約: matchesSerial が番号を照らし合わせる", cc["matches_true"] and cc["matches_false"], cc)
 
     # NFT の説明（tokenURI）
     st, _, body = c.get(base + f"?p=meta&id={token_id}")

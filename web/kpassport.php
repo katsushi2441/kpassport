@@ -37,6 +37,7 @@ kp_def('KP_DEMO_DAILY_TOTAL', 20);                  // デモで全体が1日に
 kp_def('KP_WARN_PLACES', 3);                        // 30日のうちに、この数以上の別々の場所で照会されたら注意を出す
 kp_def('KP_BRAND_COLOR', '#0a7fa0');
 kp_def('KP_PRODUCT_LABEL', '製品');                 // 画面での呼び方（例「バッグ」「化粧品」「機器」）
+kp_def('KP_NFT_NAME', 'Kurage 製品パスポート');         // NFT の説明（tokenURI）の名前の頭
 
 /* ================= 共通 ================= */
 function h($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
@@ -49,8 +50,10 @@ function kp_cookie_path(): string { return rtrim(str_replace('\\', '/', dirname(
 function kp_now(): string { return date('Y-m-d H:i:s'); }
 function kp_norm(string $s): string { return trim((string)preg_replace('/[\x00-\x1F\x7F]/u', '', $s)); }
 function kp_rand(int $bytes = 16): string { return bin2hex(random_bytes($bytes)); }
-/** 照合の記号（外の QR に入れる）。製造番号だけを当てずっぽうで入れても「本物の登録あり」と出ないようにする。 */
-function kp_check(string $serial): string { return substr(hash_hmac('sha256', 'v|' . $serial, KP_SECRET !== '' ? KP_SECRET : 'kpassport-unset'), 0, 10); }
+/** 照合の記号（外の QR に入れる）。QR から開いた照会と、番号を手で入れた照会を見分ける（手入力のときは注意を添える）。
+ *  KP_SECRET が短い・空のときは記号を作らない（公開のソースから記号を作られないように）。 */
+function kp_secret_ok(): bool { return strlen((string)KP_SECRET) >= 32; }
+function kp_check(string $serial): string { return kp_secret_ok() ? substr(hash_hmac('sha256', 'v|' . $serial, (string)KP_SECRET), 0, 10) : 'unset'; }
 /** 接続元の場所のおおよそ（IPv4 は上3つ、IPv6 は上4つ）。個人を特定しないよう、そのままの IP は残さない。 */
 function kp_net(): string
 {
@@ -263,7 +266,7 @@ function kp_page_verify(): void
     $serial = kp_norm((string)($_GET['s'] ?? ''));
     $c = (string)($_GET['c'] ?? '');
     $p = $serial !== '' ? kp_product($serial) : null;
-    $coded = $p && hash_equals(kp_check($serial), $c);
+    $coded = $p && kp_secret_ok() && hash_equals(kp_check($serial), $c);
     kp_log_scan($p, $serial, !$p ? 'unknown' : ($coded ? 'qr' : 'typed'));
     kp_head('照会｜Kurage 製品パスポート'); kp_top('');
     if (!$p) {
@@ -366,6 +369,12 @@ function kp_page_owner(): void
     if (!(int)$o['active']) { echo '<div class="res warn"><b>この' . h(KP_PRODUCT_LABEL) . 'は譲渡済みです</b></div><div class="card"><p>' . h(substr((string)$o['ended_at'], 0, 10)) . ' に次の持ち主へ譲りました。このリンクではもう操作できません。</p><p><a href="' . h(kp_u('v', array('s' => $p['serial'], 'c' => kp_check((string)$p['serial'])))) . '">照会のページを見る</a></p></div>'; kp_foot(); return; }
     $msg = ''; $err = '';
     $chain = kp_chain_owner($p, true);
+    // 財布へ移したあと、財布どうしで別の住所へ送られていたら、この持ち主の登録はもう NFT を持っていない
+    $moved = $chain && !$chain['custody'] && (string)$o['wallet'] !== '' && strtolower((string)$chain['owner']) !== strtolower((string)$o['wallet']);
+    if ($moved) {
+        echo '<div class="res warn"><b>NFT は別の財布へ移っています</b></div><div class="card"><p>あなたが受け取った財布 <code>' . h(kp_short_addr((string)$o['wallet'])) . '</code> から、NFT が別の財布 <code>' . h(kp_short_addr((string)$chain['owner'])) . '</code> へ送られています。財布どうしで譲った場合は、新しい持ち主の財布が証明になります。</p><p><a href="' . h(kp_u('v', array('s' => $p['serial'], 'c' => kp_check((string)$p['serial'])))) . '">照会のページを見る</a></p></div>';
+        kp_foot(); return;
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!kp_csrf_ok()) $err = '画面を開き直してから、もう一度お試しください。';
         elseif (($_POST['act'] ?? '') === 'offer') {
@@ -387,11 +396,12 @@ function kp_page_owner(): void
                 $v = kp_signer('POST', '/verify', array('address' => $addr, 'message' => $message, 'signature' => $sig));
                 if (empty($v['ok'])) $err = '財布の署名を確かめられませんでした。もう一度「財布をつなぐ」からお試しください。';
                 else {
-                    $r = kp_signer('POST', '/transfer', array('tokenId' => (string)$p['token_id'], 'to' => $addr));
+                    $r = kp_signer('POST', '/transfer', array('tokenId' => (string)$p['token_id'], 'to' => $addr, 'message' => $message, 'signature' => $sig));
                     if (($r['_code'] ?? 0) !== 200) $err = 'NFT を送れませんでした（' . ($r['error'] ?? '') . '）。';
                     else {
                         unset($_SESSION['kp_nonce_' . $o['id']]);
                         kp_db()->prepare('UPDATE owners SET wallet = ? WHERE id = ?')->execute(array($addr, $o['id']));
+                        kp_db()->prepare('UPDATE offers SET used_at = ? WHERE owner_id = ? AND used_at IS NULL')->execute(array('取り消し（財布へ移した） ' . kp_now(), $o['id']));
                         kp_db()->prepare('UPDATE products SET chain_owner = ?, chain_checked_at = ? WHERE id = ?')->execute(array($addr, kp_now(), $p['id']));
                         kp_event((int)$p['id'], 'to_wallet', '持ち主の財布 ' . kp_short_addr($addr) . ' へ', (string)$r['txHash']);
                         $msg = 'NFT をあなたの財布へ送りました。これからは財布で持ち主であることを示せます。'; $chain = array('owner' => $addr, 'custody' => false);
@@ -440,6 +450,8 @@ function kp_page_take(): void
     if (!$of || $of['used_at'] !== null) { echo '<div class="err">この譲るリンクは使えません（使用済みか、取り消されています）。</div>'; kp_foot(); return; }
     $p = kp_product_id((int)$of['product_id']); $old = kp_owner_of((int)$p['id']);
     if (!$old || (int)$old['id'] !== (int)$of['owner_id']) { echo '<div class="err">この譲るリンクは使えません（持ち主が変わっています）。</div>'; kp_foot(); return; }
+    $chain = kp_chain_owner($p, true);
+    if ($chain && !$chain['custody']) { echo '<div class="err">この譲るリンクは使えません。NFT はすでに持ち主の財布にあります。財布から財布へ送って譲ってください。</div>'; kp_foot(); return; }
     $err = '';
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!kp_csrf_ok()) $err = '画面を開き直してから、もう一度お試しください。';
@@ -477,7 +489,7 @@ function kp_page_meta(): void
     if (!$p) { http_response_code(404); echo json_encode(array('error' => 'not found')); return; }
     $img = rtrim(dirname(kp_abs()), '/') . '/kpassport-mascot.png';
     echo json_encode(array(
-        'name' => 'Kurage 製品パスポート #' . $id . ($p['name'] !== '' ? '｜' . $p['name'] : ''),
+        'name' => KP_NFT_NAME . ' #' . $id . ($p['name'] !== '' ? '｜' . $p['name'] : ''),
         'description' => KP_ORG_NAME . ' が出荷した' . KP_PRODUCT_LABEL . 'の証明書です。この NFT を持っている人が、この' . KP_PRODUCT_LABEL . 'の持ち主です。照会: ' . kp_verify_url($p),
         'image' => $img,
         'external_url' => kp_verify_url($p),
@@ -563,6 +575,7 @@ function kp_page_admin(): void
         }
     }
     kp_head('管理｜Kurage 製品パスポート'); kp_top('admin');
+    if (!kp_secret_ok()) echo '<div class="err">照合の記号の元（KP_SECRET）が32文字より短いか空です。このままでは QR から開いた照会も「手入力」扱いになります。設定に32文字以上のでたらめな文字列を書いてから QR を印刷してください。</div>';
     echo ($msg ? '<div class="ok-msg">' . h($msg) . '</div>' : '') . ($err ? '<div class="err">' . h($err) . '</div>' : '');
     if (KP_DEMO) {
         echo '<div class="card"><h1>見本の' . h(KP_PRODUCT_LABEL) . 'を出荷する</h1><p>押すと、見本の' . h(KP_PRODUCT_LABEL) . 'を1つ登録して、その証明書の NFT を' . h(kp_chain_name()) . 'に発行します（20秒ほどかかります）。発行のあと、箱に付ける2つの QR（外の照会・中の受け取り）が出ます。</p>'
