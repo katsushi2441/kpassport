@@ -1,0 +1,6 @@
+# heteml など、既定の PHP が古いレンタルサーバーで PHP 8 を使う（サーバーに合わせて書き換える）
+AddHandler php-script .php
+DirectoryIndex index.php kpassport.php
+<Files "kpassport_config.php">
+  Require all denied
+</Files>

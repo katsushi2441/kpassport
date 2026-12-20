@@ -1,0 +1,13 @@
+[Unit]
+Description=Kurage 製品パスポート 発行の窓口（kpassport signer）
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/work/kpassport
+EnvironmentFile=%h/work/kpassport/.env
+ExecStart=/usr/bin/env node signer/signer.mjs
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

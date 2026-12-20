@@ -1,0 +1,18 @@
+{
+  "name": "kpassport",
+  "private": true,
+  "type": "module",
+  "description": "Kurage 製品パスポート — 製品1個ごとの NFT で、持ち主と真贋を証明する",
+  "scripts": {
+    "compile": "hardhat compile",
+    "signer": "node signer/signer.mjs",
+    "test": "python3 test/e2e.py"
+  },
+  "devDependencies": {
+    "@openzeppelin/contracts": "^5.6.1",
+    "hardhat": "^2.30.0"
+  },
+  "dependencies": {
+    "viem": "^2.58.14"
+  }
+}

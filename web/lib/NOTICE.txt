@@ -1,0 +1,8 @@
+同梱しているライブラリ
+
+qrcode.min.js
+  QR Code Generator for JavaScript 1.4.4
+  Copyright (c) 2009 Kazuhiko Arase
+  https://github.com/kazuhikoarase/qrcode-generator
+  MIT License (http://www.opensource.org/licenses/mit-license.php)
+  The word "QR Code" is registered trademark of DENSO WAVE INCORPORATED
