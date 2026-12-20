@@ -1,0 +1,6 @@
+# proto.exbridge.jp（heteml）。kcrmagent のデモと同じ書き方
+AddHandler php8.3-script .php
+DirectoryIndex index.php
+<FilesMatch "(_config\.php|\.sqlite.*)$">
+Require all denied
+</FilesMatch>

@@ -33,6 +33,7 @@ kp_def('KP_CONTRACT', '');                          // NFT の契約の住所
 kp_def('KP_EXPLORER', 'https://amoy.polygonscan.com'); // ブロックチェーンの記録を見るサイト
 kp_def('KP_DEMO', false);                           // デモ（だれでも見本の製品を出荷できる。発行の数に上限）
 kp_def('KP_DEMO_DAILY', 3);                         // デモで1つの接続元が1日に出荷できる数
+kp_def('KP_DEMO_DAILY_TOTAL', 20);                  // デモで全体が1日に出荷できる数（ガス代の上限）
 kp_def('KP_WARN_PLACES', 3);                        // 30日のうちに、この数以上の別々の場所で照会されたら注意を出す
 kp_def('KP_BRAND_COLOR', '#0a7fa0');
 kp_def('KP_PRODUCT_LABEL', '製品');                 // 画面での呼び方（例「バッグ」「化粧品」「機器」）
@@ -526,6 +527,7 @@ function kp_page_admin(): void
         elseif (KP_DEMO && $act === 'demo') {
             $day = date('Y-m-d'); $s = $db->prepare('SELECT n FROM demo_issues WHERE net = ? AND day = ?'); $s->execute(array(kp_net(), $day));
             if ((int)$s->fetchColumn() >= KP_DEMO_DAILY) $err = 'デモで出荷できるのは、1日に ' . KP_DEMO_DAILY . ' 個までです。出荷済みの見本で試してください。';
+            elseif ((int)$db->query("SELECT COALESCE(SUM(n),0) FROM demo_issues WHERE day = " . $db->quote($day))->fetchColumn() >= KP_DEMO_DAILY_TOTAL) $err = '今日のデモの出荷は上限に達しました。明日またお試しください。';
             else {
                 $names = array('見本のハンドバッグ', '見本の腕時計', '見本の美容液', '見本のスニーカー', '見本の産業用ポンプ');
                 $serial = 'KP-DEMO-' . date('ymd') . '-' . strtoupper(substr(kp_rand(4), 0, 6));
