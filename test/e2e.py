@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import sqlite3
 import subprocess
@@ -71,7 +72,7 @@ def wait_http(url, t=30):
 
 
 def start(cmd, cwd=ROOT, env=ENV, log=None):
-    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=log or subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=log or subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True)
     procs.append(p)
     return p
 
@@ -106,13 +107,20 @@ def main():
     try:
         run(tmp)
     finally:
+        # npx の子（hardhat node）まで止めるため、プロセスのグループごと止める
         for p in procs:
-            p.terminate()
+            try:
+                os.killpg(p.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
         for p in procs:
             try:
                 p.wait(5)
             except Exception:
-                p.kill()
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
         shutil.rmtree(tmp, ignore_errors=True)
     ng = [n for n, ok in results if not ok]
     print(f"\n{len(results) - len(ng)}/{len(results)} OK")

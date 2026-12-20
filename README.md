@@ -3,6 +3,7 @@
 製品1個ごとに1つの NFT（ブロックチェーン上の証明書）を発行し、箱の QR から「本物の登録があるか」「持ち主はだれか」「これまでの譲渡」を確かめられるシステム。
 財布（MetaMask など）を持たないお客様が大半なので、NFT は出荷した会社が預かり、持ち主はメールアドレスとリンクで登録する。財布を持っている人は、自分の財布へ NFT を移せる。
 
+- デモ: https://proto.exbridge.jp/kpassport/ （Polygon 本番・契約 0xa1cd9deb5985d4ad80587f2864d11d2a8d7a5fb1）
 - MIT License / 株式会社エクスブリッジ
 - 置き方: [docs/01_setup.md](docs/01_setup.md)
 - 作ったときの記録: [docs/記録.md](docs/記録.md)
