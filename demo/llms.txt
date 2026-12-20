@@ -3,7 +3,7 @@
 製品1個ごとに NFT（ブロックチェーン上の証明書）を発行し、箱の QR から本物の登録・持ち主・譲渡の記録を確かめられるシステム。偽物対策と中古の持ち主の記録に使う。
 
 - 説明: https://proto.exbridge.jp/kpassport/
-- デモ: https://proto.exbridge.jp/kpassport/kpassport.php （Polygon の試験用のチェーン Amoy に本物の NFT を発行する）
+- デモ: https://proto.exbridge.jp/kpassport/kpassport.php （Polygon に本物の NFT を発行する。見本の製品の NFT で、実在の製品の証明ではない）
 - しくみ: 箱の外に照会の QR（製造番号＋照合の記号）、箱の中に受け取りの QR（推測できない鍵）。持ち主は最初の1人だけ。譲渡は1回だけ使える引き継ぎのリンク。財布（MetaMask など）があれば NFT を自分の財布へ移せる。
 - 財布の無いお客様: NFT は出荷した会社が預かり、持ち主はお名前とリンクで登録する。
 - 偽物対策: 照会の場所の数で QR の写しに気づく。ラベルそのものの偽造は防げない。

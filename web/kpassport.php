@@ -30,7 +30,7 @@ kp_def('KP_SIGNER_URL', '');                        // 発行の窓口（例 htt
 kp_def('KP_SIGNER_TOKEN', '');                      // 発行の窓口の合言葉
 kp_def('KP_CHAIN_ID', 80002);                       // 80002 = Polygon Amoy（試験用）/ 137 = Polygon
 kp_def('KP_CONTRACT', '');                          // NFT の契約の住所
-kp_def('KP_EXPLORER', 'https://amoy.polygonscan.com'); // ブロックチェーンの記録を見るサイト
+kp_def('KP_EXPLORER', 'https://amoy.polygonscan.com'); // ブロックチェーンの記録を見るサイト（Polygon 本番は https://polygonscan.com）
 kp_def('KP_DEMO', false);                           // デモ（だれでも見本の製品を出荷できる。発行の数に上限）
 kp_def('KP_DEMO_DAILY', 3);                         // デモで1つの接続元が1日に出荷できる数
 kp_def('KP_DEMO_DAILY_TOTAL', 20);                  // デモで全体が1日に出荷できる数（ガス代の上限）
@@ -189,7 +189,7 @@ function kp_top(string $on = ''): void
     echo '<header class="top"><div class="wrap"><a class="brand" href="' . h(kp_u()) . '"><img src="kpassport-mascot.png" width="32" height="36" alt="Kurage"><span>Kurage 製品パスポート<small>' . h(KP_ORG_NAME) . '</small></span></a><nav class="tabs">';
     foreach (array('' => '照会する', 'admin' => KP_DEMO ? '出荷（デモ）' : '管理') as $p => $t) echo '<a class="' . ($p === $on ? 'on' : '') . '" href="' . h(kp_u($p)) . '">' . h($t) . '</a>';
     echo '</nav></div></header><div class="wrap">';
-    if (KP_DEMO) echo '<div class="demo">これはデモです。NFT は Polygon の試験用のチェーン（Amoy）に発行します。お金はかかりません。</div>';
+    if (KP_DEMO) echo '<div class="demo">これはデモです。NFT は' . h(kp_chain_name()) . 'に本当に発行します' . ((int)KP_CHAIN_ID === 137 ? '（手数料は当社持ち・見本の製品なので実在の製品の証明ではありません）' : '（お金はかかりません）') . '。</div>';
 }
 function kp_foot(): void
 {
@@ -207,6 +207,7 @@ function kp_share(): string
 function kp_csrf(): string { if (empty($_SESSION['kp_csrf'])) $_SESSION['kp_csrf'] = kp_rand(); return '<input type="hidden" name="csrf" value="' . h($_SESSION['kp_csrf']) . '">'; }
 function kp_csrf_ok(): bool { return isset($_SESSION['kp_csrf'], $_POST['csrf']) && hash_equals((string)$_SESSION['kp_csrf'], (string)$_POST['csrf']); }
 function kp_is_admin(): bool { return KP_DEMO || !empty($_SESSION['kp_admin']); }
+function kp_chain_name(): string { return array(137 => 'Polygon', 80002 => 'Polygon の試験用のチェーン（Amoy）', 31337 => '手元の試験用のチェーン')[(int)KP_CHAIN_ID] ?? 'ブロックチェーン'; }
 function kp_tx_link(string $tx): string { return $tx !== '' ? '<a href="' . h(KP_EXPLORER . '/tx/' . $tx) . '" target="_blank" rel="noopener">記録</a>' : ''; }
 function kp_nft_link(array $p): string
 {
@@ -251,7 +252,7 @@ function kp_page_home(): void
        . '<form method="get" class="row"><input type="hidden" name="p" value="v"><label class="f" for="s">製造番号で照会する（QR が読めないとき）</label><input type="text" id="s" name="s" autocomplete="off" placeholder="例: KP-2026-000001"><button class="btn">照会する</button></form></div>';
     if (KP_DEMO) {
         echo kp_share();
-        echo '<div class="card"><h2>デモの流れ</h2><ol style="margin:0;padding-left:1.3em"><li>「出荷（デモ）」で見本の' . h(KP_PRODUCT_LABEL) . 'を出荷すると、NFT を1つ発行します（試験用のチェーン）。</li><li>外の QR（照会）をスマホで読むと、本物の登録が見られます。</li><li>中の QR（受け取り）を読むと、あなたが持ち主として登録されます。</li><li>持ち主のページで「譲る」を押すと、次の持ち主へ引き継ぐリンクができます。MetaMask などの財布があれば、NFT を自分の財布へ移せます。</li></ol>'
+        echo '<div class="card"><h2>デモの流れ</h2><ol style="margin:0;padding-left:1.3em"><li>「出荷（デモ）」で見本の' . h(KP_PRODUCT_LABEL) . 'を出荷すると、NFT を1つ' . h(kp_chain_name()) . 'に発行します。</li><li>外の QR（照会）をスマホで読むと、本物の登録が見られます。</li><li>中の QR（受け取り）を読むと、あなたが持ち主として登録されます。</li><li>持ち主のページで「譲る」を押すと、次の持ち主へ引き継ぐリンクができます。MetaMask などの財布があれば、NFT を自分の財布へ移せます。</li></ol>'
            . '<p style="margin-top:10px"><a class="btn" href="' . h(kp_u('admin')) . '">見本の' . h(KP_PRODUCT_LABEL) . 'を出荷する</a></p></div>';
     }
     kp_foot();
@@ -564,7 +565,7 @@ function kp_page_admin(): void
     kp_head('管理｜Kurage 製品パスポート'); kp_top('admin');
     echo ($msg ? '<div class="ok-msg">' . h($msg) . '</div>' : '') . ($err ? '<div class="err">' . h($err) . '</div>' : '');
     if (KP_DEMO) {
-        echo '<div class="card"><h1>見本の' . h(KP_PRODUCT_LABEL) . 'を出荷する</h1><p>押すと、見本の' . h(KP_PRODUCT_LABEL) . 'を1つ登録して、その証明書の NFT を試験用のチェーンに発行します（20秒ほどかかります）。発行のあと、箱に付ける2つの QR（外の照会・中の受け取り）が出ます。</p>'
+        echo '<div class="card"><h1>見本の' . h(KP_PRODUCT_LABEL) . 'を出荷する</h1><p>押すと、見本の' . h(KP_PRODUCT_LABEL) . 'を1つ登録して、その証明書の NFT を' . h(kp_chain_name()) . 'に発行します（20秒ほどかかります）。発行のあと、箱に付ける2つの QR（外の照会・中の受け取り）が出ます。</p>'
            . '<form method="post" onsubmit="this.querySelector(\'button\').disabled=true;this.querySelector(\'button\').textContent=\'NFT を発行しています…\'">' . kp_csrf() . '<input type="hidden" name="act" value="demo"><button class="btn big">見本を出荷する（NFT を発行）</button></form></div>';
         $s = $db->prepare('SELECT * FROM products WHERE demo_by = ? ORDER BY id DESC LIMIT 20'); $s->execute(array($demo)); $rows = $s->fetchAll();
     } else {
