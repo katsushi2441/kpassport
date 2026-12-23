@@ -293,6 +293,7 @@ def run(tmp):
     st, _, body = c.get(base + f"?p=meta&id={token_id}")
     meta = json.loads(body)
     check("NFT の説明（JSON）", meta["name"].startswith("Kurage 製品パスポート #1") and "p=v" in meta["external_url"], meta)
+    check("NFT の説明に照合の記号を載せない", "c=" not in meta["external_url"] and "c=" not in meta["description"], meta)
     st, _, body = c.get(base + "?p=meta&id=999")
     check("無い番号の説明は 404", st == 404, st)
 

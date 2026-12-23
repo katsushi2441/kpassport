@@ -24,7 +24,7 @@ if (is_file(__DIR__ . '/kpassport_config.php')) require __DIR__ . '/kpassport_co
 function kp_def(string $k, $v): void { if (!defined($k)) define($k, $v); }
 kp_def('KP_ORG_NAME', 'サンプル株式会社');          // 画面の上に出す、製品を出す会社の名前
 kp_def('KP_ADMIN_PASS', '');                        // 管理画面の合言葉（空のままでは管理画面に入れない）
-kp_def('KP_SECRET', '');                            // 照合の記号を作る秘密の文字列（32文字以上・変えると印刷済みの QR が通らなくなる）
+kp_def('KP_SECRET', '');                            // 照合の記号を作る秘密の文字列（32文字以上・変えると印刷済みの QR からの照会が「手入力」扱いになる）
 kp_def('KP_DATA_DIR', __DIR__ . '/kpassport_data');
 kp_def('KP_SIGNER_URL', '');                        // 発行の窓口（例 https://example.com/kpassport-signer）
 kp_def('KP_SIGNER_TOKEN', '');                      // 発行の窓口の合言葉
@@ -209,7 +209,9 @@ function kp_share(): string
 }
 function kp_csrf(): string { if (empty($_SESSION['kp_csrf'])) $_SESSION['kp_csrf'] = kp_rand(); return '<input type="hidden" name="csrf" value="' . h($_SESSION['kp_csrf']) . '">'; }
 function kp_csrf_ok(): bool { return isset($_SESSION['kp_csrf'], $_POST['csrf']) && hash_equals((string)$_SESSION['kp_csrf'], (string)$_POST['csrf']); }
-function kp_is_admin(): bool { return KP_DEMO || !empty($_SESSION['kp_admin']); }
+// ログインの印は、置いたフォルダと合言葉から作る（同じホストに複数置いても混ざらない・合言葉を変えると入り直し）
+function kp_fp(): string { return hash('sha256', __DIR__ . "\0" . (string)KP_ADMIN_PASS); }
+function kp_is_admin(): bool { return KP_DEMO || (KP_ADMIN_PASS !== '' && isset($_SESSION['kp_admin']) && hash_equals(kp_fp(), (string)$_SESSION['kp_admin'])); }
 function kp_chain_name(): string { return array(137 => 'Polygon', 80002 => 'Polygon の試験用のチェーン（Amoy）', 31337 => '手元の試験用のチェーン')[(int)KP_CHAIN_ID] ?? 'ブロックチェーン'; }
 function kp_tx_link(string $tx): string { return $tx !== '' ? '<a href="' . h(KP_EXPLORER . '/tx/' . $tx) . '" target="_blank" rel="noopener">記録</a>' : ''; }
 function kp_nft_link(array $p): string
@@ -223,6 +225,8 @@ function kp_qr_script(): string
     return '<script src="lib/qrcode.min.js"></script><script>document.querySelectorAll("[data-qr]").forEach(function(el){var q=qrcode(0,"M");q.addData(el.dataset.qr);q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:2})});</script>';
 }
 function kp_verify_url(array $p): string { return kp_abs('v', array('s' => $p['serial'], 'c' => kp_check((string)$p['serial']))); }
+/* NFT の説明（だれでも読める）に載せる照会の URL。照合の記号を入れない（入れると、説明を順に読むだけで QR と同じ照会の URL を集められる） */
+function kp_public_verify_url(array $p): string { return kp_abs('v', array('s' => $p['serial'])); }
 function kp_claim_url(array $p): string { return kp_abs('claim', array('s' => $p['serial'], 'k' => $p['claim_key'])); }
 function kp_event_label(string $k): string
 {
@@ -231,7 +235,7 @@ function kp_event_label(string $k): string
 
 /* ================= 入口 ================= */
 ob_start();
-session_name('kpassport'); session_set_cookie_params(array('path' => kp_cookie_path(), 'secure' => kp_https(), 'httponly' => true, 'samesite' => 'Lax')); session_start();
+session_name('kpassport_' . substr(hash('sha256', __DIR__), 0, 12)); session_set_cookie_params(array('path' => kp_cookie_path(), 'secure' => kp_https(), 'httponly' => true, 'samesite' => 'Lax')); session_start();
 $p = (string)($_GET['p'] ?? '');
 switch ($p) {
     case 'v': kp_page_verify(); break;
@@ -251,7 +255,7 @@ function kp_page_home(): void
     kp_head('Kurage 製品パスポート｜製品1個ごとの NFT で持ち主と本物の登録を証明', '製品1個ごとに NFT を発行し、箱の QR から本物の登録・持ち主・譲渡の記録を確かめられるシステム。財布の無いお客様は会社が預かり、中古の譲渡も記録します。', (bool)KP_DEMO); kp_top('');
     echo '<div class="card"><h1>' . h(KP_PRODUCT_LABEL) . 'の QR を読んで、本物の登録と持ち主を確かめます</h1>'
        . '<p>箱やタグの QR コードをスマホのカメラで読むと、この画面の照会のページが開きます。本物として登録された' . h(KP_PRODUCT_LABEL) . 'か、持ち主がいるか、これまでの譲渡の記録を見られます。</p>'
-       . '<p class="mut">' . h(KP_PRODUCT_LABEL) . 'ごとに1つの NFT（ブロックチェーン上の証明書）があり、持ち主の記録は書き換えられません。QR だけを写した偽物は、照会の記録と持ち主の記録が合わないので見分けやすくなります。</p>'
+       . '<p class="mut">' . h(KP_PRODUCT_LABEL) . 'ごとに1つの NFT（ブロックチェーン上の証明書）があります。発行と財布への移動はブロックチェーンに残り、書き換えられません。NFT を会社が預かっているあいだの持ち主の登録と譲渡は、会社のシステムに記録します。QR だけを写した偽物は、照会の記録と持ち主の記録が合わないので見分けやすくなります。</p>'
        . '<form method="get" class="row"><input type="hidden" name="p" value="v"><label class="f" for="s">製造番号で照会する（QR が読めないとき）</label><input type="text" id="s" name="s" autocomplete="off" placeholder="例: KP-2026-000001"><button class="btn">照会する</button></form></div>';
     if (KP_DEMO) {
         echo kp_share();
@@ -490,9 +494,9 @@ function kp_page_meta(): void
     $img = rtrim(dirname(kp_abs()), '/') . '/kpassport-mascot.png';
     echo json_encode(array(
         'name' => KP_NFT_NAME . ' #' . $id . ($p['name'] !== '' ? '｜' . $p['name'] : ''),
-        'description' => KP_ORG_NAME . ' が出荷した' . KP_PRODUCT_LABEL . 'の証明書です。この NFT を持っている人が、この' . KP_PRODUCT_LABEL . 'の持ち主です。照会: ' . kp_verify_url($p),
+        'description' => KP_ORG_NAME . ' が出荷した' . KP_PRODUCT_LABEL . 'の証明書です。この NFT を持っている人が、この' . KP_PRODUCT_LABEL . 'の持ち主です。照会: ' . kp_public_verify_url($p),
         'image' => $img,
-        'external_url' => kp_verify_url($p),
+        'external_url' => kp_public_verify_url($p),
         'attributes' => array_values(array_filter(array(
             array('trait_type' => '出荷した会社', 'value' => KP_ORG_NAME),
             $p['name'] !== '' ? array('trait_type' => KP_PRODUCT_LABEL, 'value' => $p['name']) : null,
@@ -506,7 +510,7 @@ function kp_page_login(): void
 {
     $err = '';
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        if (KP_ADMIN_PASS !== '' && kp_csrf_ok() && hash_equals(KP_ADMIN_PASS, (string)($_POST['pass'] ?? ''))) { session_regenerate_id(true); $_SESSION['kp_admin'] = 1; header('Location: ' . kp_u('admin')); exit; }
+        if (KP_ADMIN_PASS !== '' && kp_csrf_ok() && hash_equals(KP_ADMIN_PASS, (string)($_POST['pass'] ?? ''))) { session_regenerate_id(true); $_SESSION['kp_admin'] = kp_fp(); header('Location: ' . kp_u('admin')); exit; }
         usleep(600000); $err = '合言葉が違います。';
     }
     kp_head('管理｜Kurage 製品パスポート'); kp_top('admin');
@@ -563,7 +567,7 @@ function kp_page_admin(): void
                 if (in_array(trim((string)$c[0]), array('製造番号', 'serial'), true)) continue;
                 kp_add_product((string)$c[0], trim((string)($c[1] ?? '')), trim((string)($c[2] ?? '')), trim((string)($c[3] ?? ''))) ? $n++ : $skip++;
             }
-            $msg = $n . ' 件を登録しました。' . ($skip ? '（' . $skip . ' 件は、登録済みか番号が空のため飛ばしました）' : '') . '続けて「NFT を発行する」を押してください。';
+            $msg = $n . ' 件を登録しました。' . ($skip ? '（' . $skip . ' 件は、登録済み・番号が空・番号が128文字を超える、のどれかのため飛ばしました）' : '') . '続けて「NFT を発行する」を押してください。';
         } elseif (!KP_DEMO && $act === 'issue') {
             $done = 0; $fail = '';
             foreach ($db->query('SELECT * FROM products WHERE token_id IS NULL ORDER BY id LIMIT 20')->fetchAll() as $row) {
