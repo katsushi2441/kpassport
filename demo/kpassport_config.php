@@ -11,3 +11,4 @@ define('KP_CONTRACT', '__KP_CONTRACT__');
 define('KP_EXPLORER', 'https://polygonscan.com');
 define('KP_DEMO_DAILY', 3);
 define('KP_DEMO_DAILY_TOTAL', 20);
+define('KP_OWNER_NOTES', true);

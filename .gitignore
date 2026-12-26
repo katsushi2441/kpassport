@@ -6,3 +6,4 @@ outputs/
 data/
 web/kpassport_config.php
 web/kpassport_data/
+__pycache__/

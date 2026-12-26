@@ -12,7 +12,7 @@ d.text((80, 62), "Kurage 製品パスポート", font=f(40), fill="#075f78")
 d.text((76, 128), "NFT で真贋証明", font=f(90), fill="#1b2f3a")
 d.rounded_rectangle([80, 285, 700, 345], radius=30, fill="#e1f2f8", outline="#0a7fa0", width=3)
 d.text((108, 293), "製品1個ごとに証明書・持ち主を記録", font=f(32), fill="#075f78")
-for i, t in enumerate(["箱の QR で本物の登録と持ち主がわかる。", "財布なしで受け取り・中古の譲渡も記録。", "QR の写しは照会の場所の数で見つける。"]):
+for i, t in enumerate(["箱の QR で本物の登録と持ち主がわかる。", "財布なしで受け取り・中古の譲渡も記録。", "作品証明書・修了証・スタンプラリーにも。"]):
     d.text((80, 380 + i * 52), t, font=f(32), fill="#33454f")
 d.text((80, 568), "株式会社エクスブリッジ", font=f(22), fill="#5d6b7a")
 # 右上: 2つの QR を模したカード

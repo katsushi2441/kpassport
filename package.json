@@ -6,7 +6,7 @@
   "scripts": {
     "compile": "hardhat compile",
     "signer": "node signer/signer.mjs",
-    "test": "python3 test/e2e.py"
+    "test": "python3 test/e2e.py && python3 test/test_v11.py"
   },
   "devDependencies": {
     "@openzeppelin/contracts": "^5.6.1",

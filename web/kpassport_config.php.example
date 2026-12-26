@@ -13,3 +13,4 @@ define('KP_CONTRACT', '0x...');                          // scripts/deploy.mjs �
 define('KP_EXPLORER', 'https://amoy.polygonscan.com');   // 本番の Polygon なら https://polygonscan.com
 // define('KP_DEMO', true);                              // デモ（だれでも見本を出荷できる）。本番では書かない
 // define('KP_WARN_PLACES', 3);                          // 30日にこの数以上の場所から照会されたら注意を出す
+// define('KP_OWNER_NOTES', true);                  // 持ち主も来歴を書けるようにする（照会のページに「持ち主の記入」と出る。既定は発行元だけ）

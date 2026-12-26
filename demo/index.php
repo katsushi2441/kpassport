@@ -2,7 +2,7 @@
 // デモのトップ：Kurage 製品パスポート の説明。画面は kpassport.php
 $url = 'https://proto.exbridge.jp/kpassport/';
 $title = '製品パスポート（NFT の真贋・持ち主の証明）システム｜Kurage 製品パスポート';
-$desc = '製品1個ごとに NFT を発行し、箱の QR から本物の登録・持ち主・譲渡の記録を確かめられるシステムのデモです。財布の無いお客様は会社が NFT を預かり、メールとリンクで持ち主を登録。中古の譲渡も記録し、QR の写しは照会の場所の数で見つけます。';
+$desc = '製品1個ごとに NFT を発行し、箱の QR から本物の登録・持ち主・譲渡の記録を確かめられるシステムのデモです。財布の無いお客様は会社が NFT を預かり、メールとリンクで持ち主を登録。作品証明書と来歴、限定品、修了証・表彰状、スタンプラリーの記念証にも使えます。';
 $share = '【Kurage 製品パスポート】製品1個ごとに NFT を発行して、持ち主と本物の登録を証明するシステムのデモ。箱の QR を読むと、本物の登録・持ち主・譲った記録がわかります。';
 $faq = array(
     array('お客様は暗号資産の財布（MetaMask など）を持っていなくても使えますか？', '使えます。NFT は出荷した会社が預かり、お客様は箱の中の QR を読んでお名前（ニックネーム可）を入れるだけで持ち主になります。財布をお持ちの方は、持ち主のページから自分の財布へ NFT を移せます。'),
@@ -10,6 +10,8 @@ $faq = array(
     array('QR を写して偽物に貼られたら見抜けますか？', '照会のたびに、接続元のおおよその場所（IP アドレスの上位だけ）を記録し、30日のうちに決めた数以上の別々の場所から照会された番号には「注意」を出します。また、持ち主の登録は1人だけなので、写しで登録しようとすると「すでに持ち主がいます」と出ます。ラベルそのものの偽造を物理的に防ぐものではありません。'),
     array('中古で売ったときはどうなりますか？', '持ち主のページで「譲る」を押すと、1回だけ使える引き継ぎのリンクができます。次の持ち主がそのリンクを開いて受け取ると、持ち主が変わり、照会のページに「譲渡」の記録が残ります。前の持ち主のページは使えなくなります。'),
     array('NFT を売買して値上がりで儲けられますか？', 'このシステムの NFT は、製品の持ち主の証明です。値上がりを目的とした販売や、二次流通の仲介はしません。'),
+    array('修了証や表彰状の氏名は、だれでも見られますか？', 'はじめは出ません。照会のページに氏名を出すかどうかは、受け取った本人が「出さない」「証明書の QR を読んだ人にだけ出す」「番号で照会した人にも出す」から選び、あとで変えられます。どれを選んでも、氏名はブロックチェーンと NFT の説明には書きません。'),
+    array('スタンプラリーに会員登録やアプリは要りますか？', '要りません。場所の QR をスマホのカメラで読み、「スタンプを押す」を押すだけです。集めたスタンプは、そのスマホのブラウザに結び付きます。'),
     array('秘密鍵はどこに置かれますか？', '画面（PHP）を置くサーバーには秘密鍵を置きません。NFT の発行・移動は、別のサーバーで動く「発行の窓口」が行い、画面からは合言葉つきの HTTPS で頼みます。'),
     array('どんな製品に向いていますか？', 'ブランド品・時計・化粧品・限定品・産業機器の部品など、偽物が出回りやすいもの、中古で取引されるもの、保証や点検の記録を持ち主ごとに残したいものに向いています。'),
 );
@@ -108,6 +110,15 @@ footer{padding:26px 0 36px;text-align:center;font-size:13px;color:var(--mut)}foo
   <div class="card"><span class="tag">安全</span><h3>秘密鍵は画面のサーバーに置かない</h3><p>NFT を発行する鍵は、別のサーバーの「発行の窓口」だけが持ちます。画面のサーバーには秘密鍵が無く、窓口は発行の送り先を会社の預かりの財布に固定し、財布へ移すときは受け取る財布の署名を窓口でも確かめます。発行と移動には1日の上限があります。</p></div>
 </div></section>
 
+<section><h2>証明書の種類</h2><div class="grid3">
+  <div class="card"><span class="tag">画廊・作家</span><h3>作品証明書と来歴</h3><p>作家名・制作年・技法・寸法・エディションと写真。展示や修復の記録を、いつ・だれが書いたか付きで足していけます。足した行は直せず、誤りには取り消しの印を付けます。</p></div>
+  <div class="card"><span class="tag">限定品</span><h3>限定番号つきの証明書</h3><p>「12/300」のような限定番号・造り手・発売日を載せます。持ち主になった人だけのページに、発行元からの案内を出せます。</p></div>
+  <div class="card"><span class="tag">教室・大会</span><h3>修了証・表彰状</h3><p>照会のページに氏名を出すかは、受け取った本人が選びます（はじめは出しません）。氏名はブロックチェーンに書きません。誤って出した証明書は理由つきで取り消せます。</p></div>
+  <div class="card"><span class="tag">イベント</span><h3>QR スタンプラリー</h3><p>場所ごとの QR を読んでスタンプを集めます。会員登録もアプリもいりません。日ごと・場所ごとの数を CSV で出せます。</p></div>
+  <div class="card"><span class="tag">イベント</span><h3>来場の記念証（NFT）</h3><p>集め終わった人に、記念証を1つ発行します。用意する数を決められます。景品の引き換えの印も付けられます。</p></div>
+  <div class="card"><span class="tag">共通</span><h3>A4 の証明書を印刷</h3><p>照会の QR が入った証明書を印刷できます。紙の証明書と、画面での確かめを組み合わせて使えます。</p></div>
+</div><p class="btns" style="margin-top:14px"><a class="btn" href="kpassport.php?p=admin">見本の証明書を発行する</a><a class="btn ghost" href="kpassport.php?p=rally&amp;id=1">見本のスタンプラリーを試す</a></p></section>
+
 <section><h2>使い方</h2><div class="steps">
   <div class="card"><h3>製品を登録して発行</h3><p>製造番号を CSV で取り込み、NFT を発行します。NFT は会社の預かりの財布に入ります。</p></div>
   <div class="card"><h3>2つの QR を付けて出荷</h3><p>照会の QR を箱の外に、受け取りの QR を箱の中・封の下に入れて出荷します。</p></div>
@@ -117,6 +128,8 @@ footer{padding:26px 0 36px;text-align:center;font-size:13px;color:var(--mut)}foo
 <section><h2>できないこと</h2><div class="grid2">
   <div class="card rule"><h3>ラベルそのものの偽造は防げません</h3><p>QR を印刷したラベルは写せます。写しは「照会の場所が多い」「持ち主の記録が合わない」ことで見つけます。物理的な偽造防止（IC タグ・ホログラムなど）と組み合わせると強くなります。</p></div>
   <div class="card rule"><h3>値上がりのための売買はしません</h3><p>NFT は持ち主の証明です。投資の対象として売ったり、二次流通の仲介をしたりはしません。財布へ移した NFT は持ち主のもので、会社は取り戻せません。</p></div>
+  <div class="card rule"><h3>証明するのは、発行元の記録までです</h3><p>来歴に書かれた内容が事実か、実物と QR が正しい組かは、ブロックチェーンでは確かめられません。実物・発行元の説明と合わせて使います。</p></div>
+  <div class="card rule"><h3>スタンプの QR は写せます</h3><p>写真に撮った QR からでも押せます。行ったことの確かめが要る催しでは、係の人が QR を見せる場所を作るなどのやり方を合わせます。</p></div>
 </div></section>
 
 <section><h2>よくあるご質問</h2>
@@ -129,7 +142,7 @@ footer{padding:26px 0 36px;text-align:center;font-size:13px;color:var(--mut)}foo
 <p class="btns" style="justify-content:center;margin-top:12px"><a class="btn" href="https://exbridge.jp/contact.php?ref=kpassport-demo&amp;subject=<?= rawurlencode('「Kurage 製品パスポート」の導入について') ?>#form">導入について相談する</a></p></div></section>
 </main>
 <footer><a href="https://proto.exbridge.jp/">デモ一覧</a>　｜　<a href="https://exbridge.jp/">株式会社エクスブリッジ</a>
-<p style="margin:6px 0">これはデモです。</p><script src="https://kurage.exbridge.jp/partner-bar.js" defer></script></footer>
+<p style="margin:6px 0">これはデモです。QRコードは株式会社デンソーウェーブの登録商標です。</p><script src="https://kurage.exbridge.jp/partner-bar.js" defer></script></footer>
 <script>document.querySelectorAll("[data-copy]").forEach(function(b){b.onclick=function(){var t=b.dataset.copy,ok=b.parentNode.querySelector(".ok");function done(){if(ok){ok.hidden=false;setTimeout(function(){ok.hidden=true},2500)}}
 if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done)}else{var a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();done()}}});</script>
 </body></html>
