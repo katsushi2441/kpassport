@@ -2,6 +2,8 @@
 
 ## 1. 契約をチェーンに置く
 
+Node.js 22 以上を使う。
+
 ```
 npm install
 npx hardhat compile

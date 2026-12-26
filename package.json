@@ -2,6 +2,7 @@
   "name": "kpassport",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22" },
   "description": "Kurage 製品パスポート — 製品1個ごとの NFT で、持ち主と真贋を証明する",
   "scripts": {
     "compile": "hardhat compile",
