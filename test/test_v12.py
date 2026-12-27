@@ -80,12 +80,12 @@ def run(tmp):
     _, ru, pg = post(adm, base + "?p=rally", act="new", title="前のラリー", starts=DAY(0), ends=DAY(9), spots="広場\n入口", need="2", nft_limit="5"); rq = QR(pg); V = Browser(); _, cu, _ = post(V, rq[0]); cu = cu.split("&got")[0]
     dbf = S + "/kpassport_data/kpassport.sqlite"; q = lambda sql, *a: sqlite3.connect(dbf).execute(sql, a).fetchall(); TB = ("products", "owners", "offers", "events", "provenance", "notices", "rallies", "rally_spots", "rally_cards", "rally_stamps"); dump = lambda: {t: q(f"SELECT * FROM {t}") for t in TB}
     check("前の版（1.1）で用意", q("PRAGMA user_version")[0][0] == 2 and len(q("SELECT 1 FROM products WHERE token_id IS NOT NULL")) == 4)
-    before = dump(); m0 = [A.get(base + f"?p=meta&id={i}")[2] for i in range(1, 5)]; v0 = [strip(Browser().get(lab[i][0])[2]) for i in lab]; o0 = strip(A.get(own)[2]); c0 = strip(V.get(cu)[2])
+    m0 = [A.get(base + f"?p=meta&id={i}")[2] for i in range(1, 5)]; v0 = [strip(Browser().get(lab[i][0])[2]) for i in lab]; o0 = strip(A.get(own)[2]); c0 = strip(V.get(cu)[2]); before = dump()  # 持ち主のページを開くと「チェーンを確かめた時刻」だけが進むので、開いたあとの行と比べる
     for f in ("kpassport.php", "kpassport_kiroku.php", "kpassport_goshuin.php"): shutil.copy(f"{ROOT}/web/{f}", S)
     time.sleep(3)  # PHP の opcache が前のファイルを数秒おぼえているので待つ
     shutil.copytree(ROOT + "/web/verify", S + "/verify")  # ← 版上げ（ファイルを置くだけ）
     v1 = [strip(Browser().get(lab[i][0])[2]) for i in lab]; check("移行: 前に配った照会の QR 4種類が同じ中身で開く", v0 == v1, [(a, b) for a, b in zip(v0, v1) if a != b][:1])
-    check("移行: NFT の説明が1字も変わらない", m0 == [A.get(base + f"?p=meta&id={i}")[2] for i in range(1, 5)]); check("移行: 元の行が変わらない", dump() == before); check("移行: 版の番号は 4", q("PRAGMA user_version")[0][0] == 4)
+    check("移行: NFT の説明が1字も変わらない", m0 == [A.get(base + f"?p=meta&id={i}")[2] for i in range(1, 5)]); check("移行: 元の行が変わらない", dump() == before, [(k, x, y) for k in before for x, y in zip(before[k], dump()[k]) if x != y][:3] if isinstance(before, dict) else [(x, y) for x, y in zip(before, dump()) if x != y][:1]); check("移行: 版の番号は 4", q("PRAGMA user_version")[0][0] == 4)
     check("移行: 持ち主のページとスタンプ帳が同じ中身で開く", o0 == strip(A.get(own)[2]) and c0 == strip(V.get(cu)[2])); pg = post(V, rq[1])[2]; check("移行: 途中のスタンプ帳の続きが押せる・記念証を受け取れる", "集まりました" in pg and "NFT #" in V.post(cu, {"csrf": csrf(pg), "act": "nft"})[2])
     check("移行: 前に配った受け取りの QR で登録できる", "持ち主として登録しました" in post(Browser(), lab[1][1], label="鈴木")[2]); check("移行: ログインは入り直し不要・新しい画面が開く", all(x in adm.get(base + "?p=" + p)[2] for p, x in (("stamps", "指紋を記録する"), ("lots", "伝票の写真から"), ("works", "作品を登録する"), ("temples", "寺社を足す"))))
     S2 = shutil.copytree(S, tmp + "/back"); shutil.copy(ROOT + "/test/old_1_1/kpassport.php", S2 + "/kpassport.php"); bp = free_port(); start(["php", "-S", f"127.0.0.1:{bp}", "-t", S2]); wait_http(f"http://127.0.0.1:{bp}/kpassport.php"); check("移行: 前の版のファイルに戻しても開く", "作品証明書の登録があります" in Browser().get(lab[2][0].replace(f":{wp}/", f":{bp}/"))[2])
