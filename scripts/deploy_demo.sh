@@ -3,7 +3,7 @@
 # 合言葉・契約の住所は .env から入れる（リポジトリに置かない）。
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for f in kpassport kpassport_kiroku kpassport_goshuin; do php -l web/$f.php >/dev/null; done
+for f in kpassport kpassport_kiroku kpassport_goshuin kpassport_goshuin_lang; do php -l web/$f.php >/dev/null; done
 set -a; . /home/kojima/work/aixec/.env; . ./.env; set +a
 for k in KP_TOKEN KP_CONTRACT KP_WEB_SECRET KP_ADMIN_PASS; do [ -n "${!k:-}" ] || { echo "$k が .env にない" >&2; exit 1; }; done
 curl -s -m 10 https://exbridge.ddns.net:8012/kpassport-signer/health | grep -q '"ok":true' || { echo "発行の窓口が答えない" >&2; exit 1; }
@@ -17,8 +17,9 @@ up web/kpassport-mascot.png kpassport-mascot.png
 up web/lib/qrcode.min.js lib/qrcode.min.js
 up web/lib/NOTICE.txt lib/NOTICE.txt
 for f in web/samples/*.jpg web/verify/*; do up "$f" "${f#web/}"; done
-# 足した2ファイルを先に、入口の kpassport.php を最後に替える
+# ほかの3ファイルを先に、入口の kpassport.php を最後に替える
 up web/kpassport_kiroku.php kpassport_kiroku.php
+up web/kpassport_goshuin_lang.php kpassport_goshuin_lang.php
 up web/kpassport_goshuin.php kpassport_goshuin.php
 up "$tmp" kpassport_config.php
 rm -f "$tmp"

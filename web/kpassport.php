@@ -18,7 +18,7 @@
  * NFT の発行・移動・持ち主の照会は、秘密鍵を持つ「発行の窓口」（signer/signer.mjs）に頼む。
  * このファイル（レンタルサーバー）には秘密鍵を置かない。
  *
- * 置くもの: kpassport.php / kpassport_kiroku.php / kpassport_goshuin.php / kpassport_config.php / lib/ / verify/ / kpassport-mascot.png
+ * 置くもの: kpassport.php / kpassport_kiroku.php / kpassport_goshuin.php / kpassport_goshuin_lang.php / kpassport_config.php / lib/ / verify/ / kpassport-mascot.png
  * データ : kpassport_data/（SQLite。.htaccess で外から読めないようにする）
  * 必要  : PHP 8.1 以上・PDO SQLite・curl
  *
@@ -26,7 +26,7 @@
  */
 declare(strict_types=1);
 date_default_timezone_set('Asia/Tokyo');
-const KP_VERSION = '1.2.0';
+const KP_VERSION = '1.3.0';
 if (is_file(__DIR__ . '/kpassport_config.php')) require __DIR__ . '/kpassport_config.php';
 function kp_def(string $k, $v): void { if (!defined($k)) define($k, $v); }
 kp_def('KP_ORG_NAME', 'サンプル株式会社');          // 画面の上に出す、製品を出す会社の名前
@@ -101,6 +101,7 @@ function kp_db(): PDO
     $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS owners_active ON owners(product_id) WHERE active = 1');
     if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 2) kp_migrate_2($db);
     if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 3) kp_migrate_3($db);
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 4) kp_migrate_4($db);
     if (KP_DEMO) kp_demo_seed($db);
     return $db;
 }
@@ -211,7 +212,7 @@ function kp_head(string $title, string $desc = '', bool $index = false): void
     if (KP_DEMO && http_response_code() === 200 && count($_GET) === 1 && is_string($_GET['p'] ?? null) && isset(KP_DEMO_PAGES[$_GET['p']])) { [$title, $desc] = KP_DEMO_PAGES[$_GET['p']]; $index = true; $canon = '<link rel="canonical" href="' . h(kp_abs($_GET['p'])) . '">'; }
     if (!$index) header('X-Robots-Tag: noindex');
     $c = h(KP_BRAND_COLOR);
-    echo '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+    echo '<!doctype html><html lang="' . KP_G_LANG_TAG[kp_lang()] . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
        . $canon . ($index ? '' : '<meta name="robots" content="noindex">') . ($desc !== '' ? '<meta name="description" content="' . h($desc) . '">' : '')
        . '<meta name="color-scheme" content="light only"><meta name="theme-color" content="' . $c . '"><title>' . h($title) . '</title><style>'
        . ':root{--b:' . $c . ';--bd:#075f78;--ink:#12202f;--mut:#5d6b7a;--line:#dbe5e9;--paper:#f4f8f9;--ng:#c62828;--warn:#b26a00;--ok:#0a8f5b}'
@@ -238,19 +239,21 @@ function kp_head(string $title, string $desc = '', bool $index = false): void
        . 'footer{text-align:center;font-size:12px;color:var(--mut);padding:14px 0 calc(26px + env(safe-area-inset-bottom))}footer a{color:var(--mut)}'
        . '@media(max-width:520px){nav.tabs{margin-left:0;width:100%}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{font-size:12.5px;margin-top:4px}}'
        . '@media print{header.top,.noprint,footer,.demo{display:none!important}body{background:#fff}.card{border:0;padding:0}.qrs>div{break-inside:avoid}}'
+       . (kp_lang() === 'zh' ? 'body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif}' : (kp_lang() === 'ko' ? 'body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif}' : ''))
        . '</style></head><body>';
 }
 function kp_top(string $on = ''): void
 {
     echo '<header class="top"><div class="wrap"><a class="brand" href="' . h(kp_u()) . '"><img src="kpassport-mascot.png" width="32" height="36" alt="Kurage"><span>Kurage 製品パスポート<small>' . h(KP_ORG_NAME) . '</small></span></a><nav class="tabs">';
-    foreach (array('' => '照会する', 'admin' => KP_DEMO ? '出荷（デモ）' : '管理') as $p => $t) echo '<a class="' . ($p === $on ? 'on' : '') . '" href="' . h(kp_u($p)) . '">' . h($t) . '</a>';
+    if (kp_lang() === 'ja') foreach (array('' => '照会する', 'admin' => KP_DEMO ? '出荷（デモ）' : '管理') as $p => $t) echo '<a class="' . ($p === $on ? 'on' : '') . '" href="' . h(kp_u($p)) . '">' . h($t) . '</a>';
     echo '</nav></div></header><div class="wrap">';
-    if (KP_DEMO) echo '<div class="demo">これはデモです。NFT は' . h(kp_chain_name()) . 'に本当に発行します' . ((int)KP_CHAIN_ID === 137 ? '（手数料は当社持ち・見本の製品なので実在の製品の証明ではありません）' : '（お金はかかりません）') . '。</div>';
+    if (KP_DEMO && kp_lang() !== 'ja') echo '<div class="demo">' . h(kp_t('demo_bar')) . '</div>';
+    elseif (KP_DEMO) echo '<div class="demo">これはデモです。NFT は' . h(kp_chain_name()) . 'に本当に発行します' . ((int)KP_CHAIN_ID === 137 ? '（手数料は当社持ち・見本の製品なので実在の製品の証明ではありません）' : '（お金はかかりません）') . '。</div>';
 }
 function kp_foot(): void
 {
-    echo '</div><footer>Kurage 製品パスポート ' . KP_VERSION . '　QRコードは株式会社デンソーウェーブの登録商標です。';
-    if (KP_DEMO) echo '<p style="margin:6px 0">これはデモです。<a href="./#ref=kpassport-demo-foot">製品の説明を見る</a></p><script src="https://kurage.exbridge.jp/partner-bar.js" defer></script>';
+    echo '</div><footer>Kurage 製品パスポート ' . KP_VERSION . '　' . h(kp_t('qr_mark'));
+    if (KP_DEMO) echo '<p style="margin:6px 0">' . (kp_lang() === 'ja' ? 'これはデモです。' : '') . '<a href="./#ref=kpassport-demo-foot">' . h(kp_t('about')) . '</a></p><script src="https://kurage.exbridge.jp/partner-bar.js" defer></script>';
     echo '</footer></body></html>';
 }
 function kp_share(): string
@@ -957,7 +960,7 @@ function kp_page_owner(): void
     if (!$o) { echo '<div class="err">このリンクは使えません。</div>'; kp_foot(); return; }
     $p = kp_product_id((int)$o['product_id']);
     if (!(int)$o['active']) { echo '<div class="res warn"><b>この' . h(kp_noun($p)) . 'は譲渡済みです</b></div><div class="card"><p>' . h(substr((string)$o['ended_at'], 0, 10)) . ' に次の持ち主へ譲りました。このリンクではもう操作できません。</p><p><a href="' . h(kp_u('v', array('s' => $p['serial'], 'c' => kp_check((string)$p['serial'])))) . '">照会のページを見る</a></p></div>'; kp_foot(); return; }
-    $msg = ''; $err = ''; $person = kp_is_person($p); $rev = kp_revoked($p);
+    $msg = ''; $err = ''; $person = kp_is_person($p); $rev = kp_revoked($p); $held = kp_g_held($p);
     $chain = kp_chain_owner($p, true);
     // 財布へ移したあと、財布どうしで別の住所へ送られていたら、この持ち主の登録はもう NFT を持っていない
     $moved = $chain && !$chain['custody'] && (string)$o['wallet'] !== '' && strtolower((string)$chain['owner']) !== strtolower((string)$o['wallet']);
@@ -973,6 +976,8 @@ function kp_page_owner(): void
             $err = kp_prov_add($p, 'owner', ((string)$o['label'] !== '' ? mb_substr((string)$o['label'], 0, 1) . '＊＊ さん' : '持ち主') . '（持ち主）', (int)$o['id']); if ($err === '') $msg = '来歴に足しました。照会のページに「持ち主の記入」として出ます。';
         } elseif ($rev || ($person && in_array($_POST['act'] ?? '', array('offer', 'wallet'), true))) {
             $err = $rev ? 'この証明書は取り消されているため、操作できません。' : '氏名の入る証明書は、譲ったり財布へ移したりできません。';
+        } elseif ($held && in_array($_POST['act'] ?? '', array('offer', 'wallet'), true)) {
+            $err = 'この御朱印は、寺社の決まりで、譲ったり財布へ移したりできません。';
         } elseif (($_POST['act'] ?? '') === 'offer') {
             if ($chain && !$chain['custody']) $err = 'NFT はあなたの財布にあります。譲るときは、財布から相手の財布へ NFT を送ってください。';
             else {
@@ -991,6 +996,7 @@ function kp_page_owner(): void
             else {
                 $v = kp_signer('POST', '/verify', array('address' => $addr, 'message' => $message, 'signature' => $sig));
                 if (empty($v['ok'])) $err = '財布の署名を確かめられませんでした。もう一度「財布をつなぐ」からお試しください。';
+                elseif (kp_g_held($p)) $err = 'この御朱印は、寺社の決まりで、譲ったり財布へ移したりできません。';
                 else {
                     $r = kp_signer('POST', '/transfer', array('tokenId' => (string)$p['token_id'], 'to' => $addr, 'message' => $message, 'signature' => $sig));
                     if (($r['_code'] ?? 0) !== 200) $err = 'NFT を送れませんでした（' . ($r['error'] ?? '') . '）。';
@@ -1024,6 +1030,10 @@ function kp_page_owner(): void
     $pv = kp_prov_html($p);
     $canWrite = KP_OWNER_NOTES && !kp_auto_kind((string)$p['kind']);
     if ($pv !== '' || $canWrite) echo '<div class="card"><h2>来歴</h2>' . ($pv !== '' ? $pv : '<p class="mut">まだありません。</p>') . ($canWrite ? '<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:4px">' . kp_prov_form(false) . '</div>' : '') . '</div>';
+    if ($held) {
+        echo '<div class="card"><h2>譲ること・財布へ移すこと</h2><p class="mut">' . ($chain && !$chain['custody'] ? 'NFT は、すでにあなたの財布にあります。この御朱印は、寺社の決まりで、このシステムから譲ることはできません。財布の中の NFT の動きは、このシステムでは止められません。' : 'この御朱印は、寺社の決まりで、譲るリンクを作ったり、自分の財布へ移したりできません。NFT は ' . h(KP_ORG_NAME) . ' が預かっています。') . '</p></div>';
+        kp_timeline($p); kp_foot(); return;
+    }
     // 譲る
     $code = (string)($_SESSION['kp_offer_' . $o['id']] ?? '');
     if ($code !== '') { $s = kp_db()->prepare('SELECT used_at FROM offers WHERE code = ?'); $s->execute(array($code)); if ($s->fetchColumn() !== null) $code = ''; }
@@ -1059,6 +1069,7 @@ function kp_page_take(): void
     $p = kp_product_id((int)$of['product_id']); $old = kp_owner_of((int)$p['id']);
     if (!$old || (int)$old['id'] !== (int)$of['owner_id']) { echo '<div class="err">この譲るリンクは使えません（持ち主が変わっています）。</div>'; kp_foot(); return; }
     if (kp_revoked($p) || kp_is_person($p)) { echo '<div class="err">この譲るリンクは使えません（証明書が取り消されているか、譲れない種類です）。</div>'; kp_foot(); return; }
+    if (kp_g_held($p)) { echo '<div class="err">この譲るリンクは使えません。この御朱印は、寺社の決まりで譲れません。</div>'; kp_foot(); return; }
     $chain = kp_chain_owner($p, true);
     if ($chain && !$chain['custody']) { echo '<div class="err">この譲るリンクは使えません。NFT はすでに持ち主の財布にあります。財布から財布へ送って譲ってください。</div>'; kp_foot(); return; }
     $err = '';

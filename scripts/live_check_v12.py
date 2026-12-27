@@ -9,6 +9,7 @@ B = sys.argv[1] if len(sys.argv) > 1 else "https://proto.exbridge.jp/kpassport/k
 def ok(n, c, x=""):
     global ng; ng += not c; print(("OK  " if c else "NG  ") + n + ("" if c else "  " + str(x)[:500]), flush=True)
 a = Browser(); post = lambda u, **k: a.post(u, dict({"csrf": csrf(a.get(u)[2])}, **k))
+print("版", re.search(r"Kurage 製品パスポート (\d+\.\d+\.\d+)", a.get(B)[2])[1])
 # 御朱印
 pg = a.get(B + "?p=temples&id=1")[2]; desk = html.unescape(re.search(r"<code>(http[^<]+gdesk[^<]+)</code>", pg)[1]); q = json.loads(a.get(desk + "&j=1")[2])["u"]; pg = a.get(q)[2]; ok("御朱印: 受付の画面の QR から受け取りの画面", "御朱印を受け取る" in pg, T(pg))
 _, bk, pg = a.post(q, {"csrf": csrf(pg), "design": re.search(r'name="design" value="(\d+)"', pg)[1]}); ok("御朱印: 帳面に入った", "御朱印を受け取りました" in pg, T(pg)); bk = bk.split("&got")[0]; ok("御朱印: 番号を変えた QR は使えない", Browser().get(re.sub(r"m=[0-9a-f]{4}", "m=0000", q))[0] == 410)
