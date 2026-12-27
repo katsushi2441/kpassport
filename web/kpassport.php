@@ -208,7 +208,7 @@ function kp_head(string $title, string $desc = '', bool $index = false): void
 {
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
     $canon = '';
-    if (KP_DEMO && http_response_code() === 200 && count($_GET) === 1 && is_string($_GET['p'] ?? null) && isset(KP_DEMO_PAGES[$_GET['p']])) { [$title, $desc] = KP_DEMO_PAGES[$_GET['p']]; $index = true; $canon = '<link rel="canonical" href="' . h(kp_u($_GET['p'])) . '">'; }
+    if (KP_DEMO && http_response_code() === 200 && count($_GET) === 1 && is_string($_GET['p'] ?? null) && isset(KP_DEMO_PAGES[$_GET['p']])) { [$title, $desc] = KP_DEMO_PAGES[$_GET['p']]; $index = true; $canon = '<link rel="canonical" href="' . h(kp_abs($_GET['p'])) . '">'; }
     if (!$index) header('X-Robots-Tag: noindex');
     $c = h(KP_BRAND_COLOR);
     echo '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
