@@ -196,13 +196,23 @@ function kp_scan_stats(int $pid): array
 }
 
 /* ================= 画面の共通部品 ================= */
+/** デモで検索に載せる、機能ごとの入口（本番の置き方では、どれも管理画面なので載せない）。 */
+const KP_DEMO_PAGES = array(
+    'temples' => array('デジタル御朱印のシステム（デモ）｜Kurage 製品パスポート', '寺社の月替わりのデジタル御朱印を、受付の画面の QR から受け取るシステムのデモ。会員登録もアプリもいりません。QR は時間で切り替わり、集めた御朱印は帳面に並びます。'),
+    'lots' => array('魚の産地証明・トレーサビリティのシステム（デモ）｜Kurage 製品パスポート', '魚の漁獲・水揚げ・加工・出荷を、書いた会社と日時つきで残し、店頭の QR で見せるシステムのデモ。伝票の写真は AI が読んで下書きを作り、人が確かめてから登録します。'),
+    'stamps' => array('書類・画像の日時の証明書（デモ）｜Kurage 製品パスポート', '書類や画像の指紋（SHA-256）を1つにまとめてブロックチェーンに残し、「この日時にあった」証明書を出すシステムのデモ。ファイルは送りません。証明書は、このシステムが無くても確かめられます。'),
+    'works' => array('作品の登録と似た画像探し（デモ）｜Kurage 製品パスポート', 'イラスト・デザインなどの作品を登録して日時の証明書を作り、似ている画像を登録した作品の中から探すシステムのデモ。'),
+    'rally' => array('QR スタンプラリーのシステム（デモ）｜Kurage 製品パスポート', '場所ごとの QR を読んで集めるスタンプラリーのデモ。会員登録もアプリもいりません。集めた人に来場の記念証（NFT）を渡せます。'),
+);
 function kp_head(string $title, string $desc = '', bool $index = false): void
 {
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
+    $canon = '';
+    if (KP_DEMO && http_response_code() === 200 && count($_GET) === 1 && is_string($_GET['p'] ?? null) && isset(KP_DEMO_PAGES[$_GET['p']])) { [$title, $desc] = KP_DEMO_PAGES[$_GET['p']]; $index = true; $canon = '<link rel="canonical" href="' . h(kp_u($_GET['p'])) . '">'; }
     if (!$index) header('X-Robots-Tag: noindex');
     $c = h(KP_BRAND_COLOR);
     echo '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-       . ($index ? '' : '<meta name="robots" content="noindex">') . ($desc !== '' ? '<meta name="description" content="' . h($desc) . '">' : '')
+       . $canon . ($index ? '' : '<meta name="robots" content="noindex">') . ($desc !== '' ? '<meta name="description" content="' . h($desc) . '">' : '')
        . '<meta name="color-scheme" content="light only"><meta name="theme-color" content="' . $c . '"><title>' . h($title) . '</title><style>'
        . ':root{--b:' . $c . ';--bd:#075f78;--ink:#12202f;--mut:#5d6b7a;--line:#dbe5e9;--paper:#f4f8f9;--ng:#c62828;--warn:#b26a00;--ok:#0a8f5b}'
        . '*{box-sizing:border-box}html,body{overflow-x:hidden;max-width:100%}'
