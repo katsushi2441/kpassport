@@ -82,6 +82,7 @@ def run(tmp):
     check("前の版（1.1）で用意", q("PRAGMA user_version")[0][0] == 2 and len(q("SELECT 1 FROM products WHERE token_id IS NOT NULL")) == 4)
     before = dump(); m0 = [A.get(base + f"?p=meta&id={i}")[2] for i in range(1, 5)]; v0 = [strip(Browser().get(lab[i][0])[2]) for i in lab]; o0 = strip(A.get(own)[2]); c0 = strip(V.get(cu)[2])
     for f in ("kpassport.php", "kpassport_kiroku.php", "kpassport_goshuin.php"): shutil.copy(f"{ROOT}/web/{f}", S)
+    time.sleep(3)  # PHP の opcache が前のファイルを数秒おぼえているので待つ
     shutil.copytree(ROOT + "/web/verify", S + "/verify")  # ← 版上げ（ファイルを置くだけ）
     v1 = [strip(Browser().get(lab[i][0])[2]) for i in lab]; check("移行: 前に配った照会の QR 4種類が同じ中身で開く", v0 == v1, [(a, b) for a, b in zip(v0, v1) if a != b][:1])
     check("移行: NFT の説明が1字も変わらない", m0 == [A.get(base + f"?p=meta&id={i}")[2] for i in range(1, 5)]); check("移行: 元の行が変わらない", dump() == before); check("移行: 版の番号は 4", q("PRAGMA user_version")[0][0] == 4)

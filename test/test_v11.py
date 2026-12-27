@@ -6,7 +6,7 @@
 1. 1.0 の画面で発行・受け取り・譲るリンク・財布への移動まで行う → ファイルだけを新しい版に替える → 前の QR・持ち主のページ・譲るリンク・NFT の説明が同じ中身で開く
 2. 作品証明書・限定品・修了証・表彰状・来歴・写真・案内・取り消し・氏名の公開の範囲・スタンプラリーと記念証
 """
-import html, io, json, os, re, shutil, signal, sqlite3, subprocess, sys, tempfile, threading, urllib.parse, urllib.request, uuid
+import html, io, json, os, re, shutil, signal, sqlite3, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import e2e
 from e2e import ROOT, ENV, ISSUER_KEY, USER_KEY, TOKEN, ADMIN, Browser, check, csrf, free_port, start, wait_http, results, procs
@@ -84,6 +84,7 @@ def run(tmp):
     strip = lambda p: re.sub(r"\s+", " ", re.sub(r"30日で \d+ 回", "", T(re.sub(r"<footer>.*", "", p, flags=re.S))))
     v0 = [strip(Browser().get(labels[i][0])[2]) for i in (1, 2, 3)]
     shutil.copy(os.path.join(ROOT, "web/kpassport.php"), S + "/kpassport.php")  # ← 版上げ（ファイルを替えるだけ）
+    time.sleep(3)  # PHP の opcache が前のファイルを数秒おぼえているので待つ
     v1 = [strip(Browser().get(labels[i][0])[2]) for i in (1, 2, 3)]
     check("移行: 前に配った照会の QR 3つが同じ中身で開く", v0 == v1, [(a, b) for a, b in zip(v0, v1) if a != b][:1])
     check("移行: NFT の説明が1字も変わらない", meta0 == [A.get(base + f"?p=meta&id={i}")[2] for i in (1, 2, 3)])

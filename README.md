@@ -81,7 +81,7 @@ Node.js 22 以上が要る（20 では `npm install` は通るが、試験用の
 
 ```
 npm install
-python3 test/test_v13.py  # 1.2 のデータからの移行と、1.3 で足した御朱印の機能の79項目（KP_SHOTS=出力先 を付けると80項目＝Playwright が要る）
+python3 test/test_v13.py  # 1.2 のデータからの移行と、1.3 で足した御朱印の機能の80項目（KP_SHOTS=出力先 を付けると81項目＝Playwright が要る）
 python3 test/test_v12.py  # 1.1 のデータからの移行と、1.2 で足した機能の124項目（にせの AI を使い、外の AI は呼ばない。KP_SHOTS=出力先 を付けると145項目＝Playwright が要る）
 python3 test/e2e.py   # 手元に試験用のチェーン・窓口・画面を起こし、51項目を確かめる（終わったら全部止める）
 python3 test/test_v11.py  # 1.0 のデータからの移行と、1.1 で足した機能の88項目（Pillow が要る。KP_SHOTS=出力先 を付けると画面の写真も撮る＝Playwright が要る）
