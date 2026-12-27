@@ -14,3 +14,10 @@ define('KP_EXPLORER', 'https://amoy.polygonscan.com');   // 本番の Polygon �
 // define('KP_DEMO', true);                              // デモ（だれでも見本を出荷できる）。本番では書かない
 // define('KP_WARN_PLACES', 3);                          // 30日にこの数以上の場所から照会されたら注意を出す
 // define('KP_OWNER_NOTES', true);                  // 持ち主も来歴を書けるようにする（照会のページに「持ち主の記入」と出る。既定は発行元だけ）
+// define('KP_CRON_KEY', '20文字以上のでたらめな文字');   // 日時の記録を URL からまとめるとき（kpassport.php?p=cron&k=…）。書かなければ、その口は閉じている
+// define('KP_PUBLIC_RPC', 'https://...');           // チェーンを読む公開の口（ブロックの日時を読む。書かなければ既定のもの）
+// define('KP_AI_BASE', 'https://example.com/v1');   // 伝票の写真を読む AI（OpenAI 互換）。書かなければ手で入れる
+// define('KP_AI_KEY', 'AI の合言葉');
+// define('KP_AI_MODEL', 'gemma4:12b-it-qat');       // 画像を読めるモデル
+// define('KP_AI_PER_DAY', 100);                     // 1日に読む枚数の上限（全体）
+// define('KP_AI_PER_PERSON', 30);                   // 1日に読む枚数の上限（1つの接続元）
