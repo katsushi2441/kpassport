@@ -3,7 +3,7 @@
 # 合言葉・契約の住所は .env から入れる（リポジトリに置かない）。
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for f in kpassport kpassport_kiroku kpassport_goshuin kpassport_goshuin_lang; do php -l web/$f.php >/dev/null; done
+for f in kpassport kpassport_kiroku kpassport_goshuin kpassport_goshuin_lang kpassport_machine kpassport_maker; do php -l web/$f.php >/dev/null; done
 set -a; . /home/kojima/work/aixec/.env; . ./.env; set +a
 for k in KP_TOKEN KP_CONTRACT KP_WEB_SECRET KP_ADMIN_PASS; do [ -n "${!k:-}" ] || { echo "$k が .env にない" >&2; exit 1; }; done
 curl -s -m 10 https://exbridge.ddns.net:8012/kpassport-signer/health | grep -q '"ok":true' || { echo "発行の窓口が答えない" >&2; exit 1; }
@@ -15,9 +15,12 @@ tmp=$(mktemp)
 sed -e "s/__KP_TOKEN__/${KP_TOKEN}/" -e "s/__KP_CONTRACT__/${KP_CONTRACT}/" -e "s/__KP_WEB_SECRET__/${KP_WEB_SECRET}/" -e "s/__KP_ADMIN_PASS__/${KP_ADMIN_PASS}/" -e "s/__KP_AI_KEY__/${KEY}/" demo/kpassport_config.php > "$tmp"
 up web/kpassport-mascot.png kpassport-mascot.png
 up web/lib/qrcode.min.js lib/qrcode.min.js
+up web/lib/plate.js lib/plate.js
 up web/lib/NOTICE.txt lib/NOTICE.txt
-for f in web/samples/*.jpg web/verify/*; do up "$f" "${f#web/}"; done
-# ほかの3ファイルを先に、入口の kpassport.php を最後に替える
+for f in web/samples/*.jpg web/samples/*.pdf web/verify/*; do up "$f" "${f#web/}"; done
+# ほかのファイルを先に、入口の kpassport.php を最後に替える
+up web/kpassport_maker.php kpassport_maker.php
+up web/kpassport_machine.php kpassport_machine.php
 up web/kpassport_kiroku.php kpassport_kiroku.php
 up web/kpassport_goshuin_lang.php kpassport_goshuin_lang.php
 up web/kpassport_goshuin.php kpassport_goshuin.php

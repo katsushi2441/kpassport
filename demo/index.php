@@ -132,6 +132,12 @@ footer{padding:26px 0 36px;text-align:center;font-size:13px;color:var(--mut)}foo
   <div class="card"><span class="tag">作家・デザイン会社</span><h3>作品の登録</h3><p>画像と作品の名前、作者の日時の証明書を作ります。似ている画像を、登録した作品の中から探せます。数字は似ている度合いで、盗用かどうかを決めるものではありません。</p></div>
 </div><p class="btns" style="margin-top:14px"><a class="btn" href="kpassport.php?p=temples">御朱印を試す</a><a class="btn ghost" href="kpassport.php?p=lots">産地の記録</a><a class="btn ghost" href="kpassport.php?p=stamps">日時の記録</a><a class="btn ghost" href="kpassport.php?p=works">作品の登録</a></p></section>
 
+<section><h2>機械の銘板の QR から、取扱説明書</h2><div class="grid3">
+  <div class="card"><span class="tag">機械を使う人</span><h3>読めば、その機械の説明書</h3><p>銘板の QR を読むと、型番・製造番号・仕様と、取扱説明書の PDF が開きます。「最新の版」と「この機械の出荷のときの版」を分けて出します。日本語と英語です。</p></div>
+  <div class="card"><span class="tag">メーカー</span><h3>会社ごとのログイン</h3><p>型番・書類・機械・修理の記録を、自分の会社の分だけ扱えます。部品表のように、持ち主だけが開ける書類も置けます。NFT は出さなくても使えます。</p></div>
+  <div class="card"><span class="tag">銘板・ラベルの会社</span><h3>QR の図面をまとめて</h3><p>1台ずつ違う QR を、実寸の SVG・DXF と番号の一覧で書き出します。1マスの大きさや、白黒の入れ替えを選べます。小さく彫ったときに読めるかは、実際の板で試してから使います。</p></div>
+</div><p class="hint">QR の先のページは、銘板の表示や、法令で決められた表示の代わりにはなりません。</p><p class="btns" style="margin-top:14px"><a class="btn" href="kpassport.php?p=mk">見本の機械とメーカーの画面を開く</a></p></section>
+
 <section><h2>使い方</h2><div class="steps">
   <div class="card"><h3>製品を登録して発行</h3><p>製造番号を CSV で取り込み、NFT を発行します。NFT は会社の預かりの財布に入ります。</p></div>
   <div class="card"><h3>2つの QR を付けて出荷</h3><p>照会の QR を箱の外に、受け取りの QR を箱の中・封の下に入れて出荷します。</p></div>

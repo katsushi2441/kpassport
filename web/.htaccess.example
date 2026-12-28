@@ -4,3 +4,6 @@ DirectoryIndex index.php kpassport.php
 <Files "kpassport_config.php">
   Require all denied
 </Files>
+# 銘板の QR の短い URL（https://この場所/m/記号）。使うときは、下の2行の先頭の # を外し、設定の KP_MACHINE_BASE を書く
+# RewriteEngine On
+# RewriteRule ^m/([2-9a-z]{12})$ kpassport.php?p=m&k=$1 [R=302,L]

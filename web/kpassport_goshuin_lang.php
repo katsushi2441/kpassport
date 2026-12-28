@@ -18,6 +18,7 @@ const KP_G_LANG_TAG = array('ja' => 'ja', 'en' => 'en', 'zh' => 'zh-Hans', 'ko' 
 function kp_lang(): string
 {
     static $l = null; if ($l !== null) return $l;
+    if (in_array($_GET['p'] ?? '', array('m', 'mdoc'), true)) return $l = kp_m_lang();   // 機械のページは、日本語と英語だけ（1.4）
     if (!in_array($_GET['p'] ?? '', array('gs', 'gb'), true)) return $l = 'ja';
     $q = $_GET['lang'] ?? ''; if (is_string($q) && isset(KP_G_LANGS[$q])) { setcookie('kp_lang', $q, array('expires' => time() + 86400 * 365, 'path' => kp_cookie_path(), 'secure' => kp_https(), 'httponly' => true, 'samesite' => 'Lax')); return $l = $q; }
     $c = $_COOKIE['kp_lang'] ?? ''; return $l = is_string($c) && isset(KP_G_LANGS[$c]) ? $c : 'ja';

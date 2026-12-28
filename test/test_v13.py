@@ -70,8 +70,8 @@ def run(tmp):
     dump = lambda: {t: q(f"SELECT {cols[t]} FROM {t} ORDER BY 1,2") for t in tabs}; meta = lambda: [Browser().get(base + f"?p=meta&id={i}")[2] for i in range(1, 5)]; norm = lambda p: re.sub(r"\s+", " ", re.sub(r"30日で \d+ 回（\d+ か所から）", "", T(re.sub(r"<footer>.*|<nav class=\"tabs noprint.*?</nav>", "", p, flags=re.S))))
     pages = lambda: [norm(b.get(u)[2]) for b, u in ((P1, b1), (P1, o1), (P2, b2), (P2, o2), (P3, b3), (P3, o3), (P5, b5), (P5, o5))]; m0, p0, desk0 = meta(), pages(), DESK(adm.get(A)[2]); before = dump()
     for f in FILES + ("kpassport_goshuin_lang.php",): shutil.copy(f"{ROOT}/web/{f}", S)
-    time.sleep(3); check("移行: 新しい版が動いている", "製品パスポート 1.3.0" in T(Browser().get(base)[2]))  # PHP の opcache が前のファイルを数秒おぼえているので待つ
-    m1 = meta(); check("移行: NFT の説明が1字も変わらない", m0 == m1, (m0, m1)); check("移行: 元の行が変わらない", before == dump()); check("移行: 版の番号は 4", q("PRAGMA user_version")[0][0] == 4); check("移行: 帳面と証明書のページの文が変わらない（日本語）", p0 == pages(), [(a, b) for a, b in zip(p0, pages()) if a != b][:1]); check("移行: 受付の画面の URL がそのまま使える", DESK(adm.get(A)[2]) == desk0 and Browser().get(desk0)[0] == 200)
+    time.sleep(3); check("移行: 新しい版が動いている", "製品パスポート 1.4.0" in T(Browser().get(base)[2]))  # PHP の opcache が前のファイルを数秒おぼえているので待つ
+    m1 = meta(); check("移行: NFT の説明が1字も変わらない", m0 == m1, (m0, m1)); check("移行: 元の行が変わらない", before == dump()); check("移行: 版の番号は 5", q("PRAGMA user_version")[0][0] == 5); check("移行: 帳面と証明書のページの文が変わらない（日本語）", p0 == pages(), [(a, b) for a, b in zip(p0, pages()) if a != b][:1]); check("移行: 受付の画面の URL がそのまま使える", DESK(adm.get(A)[2]) == desk0 and Browser().get(desk0)[0] == 200)
     check("移行: 譲ることの設定は、これまでどおり「できます」", q("SELECT DISTINCT no_transfer FROM temples") == [(0,)] and "いまの設定: できます" in re.sub(r"\s+", " ", T(adm.get(A)[2])).replace("設定:  ", "設定: "), T(adm.get(A)[2])[:900])
     d = tmp + "/back"; shutil.copytree(S, d); [shutil.copy(f"{ROOT}/test/old_1_2/{f}", d) for f in FILES]; bp = free_port(); start(["php", "-S", f"127.0.0.1:{bp}", "-t", d]); wait_http(f"http://127.0.0.1:{bp}/kpassport.php"); check("1.2 のファイルに戻しても、帳面が開く", "絵柄あ" in Browser().get(b1.replace(f":{wp}/", f":{bp}/"))[2])
 

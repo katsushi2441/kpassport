@@ -89,7 +89,7 @@ def run(tmp):
     check("移行: 前に配った照会の QR 3つが同じ中身で開く", v0 == v1, [(a, b) for a, b in zip(v0, v1) if a != b][:1])
     check("移行: NFT の説明が1字も変わらない", meta0 == [A.get(base + f"?p=meta&id={i}")[2] for i in (1, 2, 3)])
     check("移行: 元の行が変わらない", dump() == before)
-    check("移行: 版の番号が付き、2回目は何もしない", sqlite3.connect(dbf).execute("PRAGMA user_version").fetchone()[0] == 4)
+    check("移行: 版の番号が付き、2回目は何もしない", sqlite3.connect(dbf).execute("PRAGMA user_version").fetchone()[0] == 5)
     check("移行: 種類は「製品」", {r[0] for r in sqlite3.connect(dbf).execute("SELECT kind FROM products")} == {"product"})
     check("移行: 前の持ち主のページが開く", "の持ち主のページ" in A.get(own1)[2] and "あなたの財布" in B.get(own2)[2])
     C = Browser(); _, _, pg = C.get(take1); _, u, pg = C.post(take1, {"csrf": csrf(pg), "label": "佐藤"}); own1b = u.split("&new")[0]

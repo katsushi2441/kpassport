@@ -21,3 +21,5 @@ define('KP_EXPLORER', 'https://amoy.polygonscan.com');   // 本番の Polygon �
 // define('KP_AI_MODEL', 'gemma4:12b-it-qat');       // 画像を読めるモデル
 // define('KP_AI_PER_DAY', 100);                     // 1日に読む枚数の上限（全体）
 // define('KP_AI_PER_PERSON', 30);                   // 1日に読む枚数の上限（1つの接続元）
+// define('KP_MACHINE_BASE', 'https://example.jp/m/');  // 銘板の QR に入れる短い URL の頭（.htaccess の書き換えと組で使う。銘板を作る前に決める。書かなければ kpassport.php?p=m&k= ）
+// define('KP_DOC_MAX_MB', 30);                      // 機械の書類（PDF）1つの大きさの上限（MB）

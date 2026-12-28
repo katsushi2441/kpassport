@@ -14,11 +14,12 @@
  *   スタンプラリー   : ?p=rally（管理）・?p=st&k=<場所の鍵>（場所の QR）・?p=card&t=<スタンプ帳の鍵>
  *   御朱印           : ?p=temples（管理）・?p=gdesk&k=…（受付の画面）・?p=gs&…（受付の QR）・?p=gb&t=…（帳面） … kpassport_goshuin.php（1.2.0 から）
  *   日時の記録       : ?p=stamps（管理）・?p=ts&k=…（1件ずつの証明書）・?p=lots（産地）・?p=lot&k=…（店頭の QR）・?p=works（作品） … kpassport_kiroku.php（1.2.0 から）
+ *   機械1台ごと       : ?p=m&k=<銘板の記号>（銘板の QR）・?p=mdoc（取扱説明書などの PDF）・?p=mk（メーカーの画面・会社ごとのログイン） … kpassport_machine.php・kpassport_maker.php（1.4.0 から）
  *
  * NFT の発行・移動・持ち主の照会は、秘密鍵を持つ「発行の窓口」（signer/signer.mjs）に頼む。
  * このファイル（レンタルサーバー）には秘密鍵を置かない。
  *
- * 置くもの: kpassport.php / kpassport_kiroku.php / kpassport_goshuin.php / kpassport_goshuin_lang.php / kpassport_config.php / lib/ / verify/ / kpassport-mascot.png
+ * 置くもの: kpassport.php / kpassport_kiroku.php / kpassport_goshuin.php / kpassport_goshuin_lang.php / kpassport_machine.php / kpassport_maker.php / kpassport_config.php / lib/ / verify/ / kpassport-mascot.png
  * データ : kpassport_data/（SQLite。.htaccess で外から読めないようにする）
  * 必要  : PHP 8.1 以上・PDO SQLite・curl
  *
@@ -26,7 +27,7 @@
  */
 declare(strict_types=1);
 date_default_timezone_set('Asia/Tokyo');
-const KP_VERSION = '1.3.0';
+const KP_VERSION = '1.4.0';
 if (is_file(__DIR__ . '/kpassport_config.php')) require __DIR__ . '/kpassport_config.php';
 function kp_def(string $k, $v): void { if (!defined($k)) define($k, $v); }
 kp_def('KP_ORG_NAME', 'サンプル株式会社');          // 画面の上に出す、製品を出す会社の名前
@@ -102,6 +103,7 @@ function kp_db(): PDO
     if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 2) kp_migrate_2($db);
     if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 3) kp_migrate_3($db);
     if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 4) kp_migrate_4($db);
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 5) kp_migrate_5($db);
     if (KP_DEMO) kp_demo_seed($db);
     return $db;
 }
@@ -203,6 +205,7 @@ const KP_DEMO_PAGES = array(
     'lots' => array('魚の産地証明・トレーサビリティのシステム（デモ）｜Kurage 製品パスポート', '魚の漁獲・水揚げ・加工・出荷を、書いた会社と日時つきで残し、店頭の QR で見せるシステムのデモ。伝票の写真は AI が読んで下書きを作り、人が確かめてから登録します。'),
     'stamps' => array('書類・画像の日時の証明書（デモ）｜Kurage 製品パスポート', '書類や画像の指紋（SHA-256）を1つにまとめてブロックチェーンに残し、「この日時にあった」証明書を出すシステムのデモ。ファイルは送りません。証明書は、このシステムが無くても確かめられます。'),
     'works' => array('作品の登録と似た画像探し（デモ）｜Kurage 製品パスポート', 'イラスト・デザインなどの作品を登録して日時の証明書を作り、似ている画像を登録した作品の中から探すシステムのデモ。'),
+    'mk' => array('銘板の QR から取扱説明書を出す製品パスポート（デモ）｜Kurage 製品パスポート', '機械1台ごとに違う銘板の QR から、型番・製造番号・取扱説明書（版つき PDF）・修理の記録を開くシステムのデモ。納入先のメーカーごとに分かれ、機械のページは日本語と英語。NFT を出さなくても使えます。'),
     'rally' => array('QR スタンプラリーのシステム（デモ）｜Kurage 製品パスポート', '場所ごとの QR を読んで集めるスタンプラリーのデモ。会員登録もアプリもいりません。集めた人に来場の記念証（NFT）を渡せます。'),
 );
 function kp_head(string $title, string $desc = '', bool $index = false): void
@@ -245,9 +248,10 @@ function kp_head(string $title, string $desc = '', bool $index = false): void
 function kp_top(string $on = ''): void
 {
     echo '<header class="top"><div class="wrap"><a class="brand" href="' . h(kp_u()) . '"><img src="kpassport-mascot.png" width="32" height="36" alt="Kurage"><span>Kurage 製品パスポート<small>' . h(KP_ORG_NAME) . '</small></span></a><nav class="tabs">';
-    if (kp_lang() === 'ja') foreach (array('' => '照会する', 'admin' => KP_DEMO ? '出荷（デモ）' : '管理') as $p => $t) echo '<a class="' . ($p === $on ? 'on' : '') . '" href="' . h(kp_u($p)) . '">' . h($t) . '</a>';
+    if (kp_lang() === 'ja') foreach (array('' => '照会する', 'admin' => KP_DEMO ? '出荷（デモ）' : '管理') + (KP_DEMO || kp_m_num('SELECT COUNT(*) FROM makers') ? array('mk' => 'メーカーの方') : array()) as $p => $t) echo '<a class="' . ($p === $on ? 'on' : '') . '" href="' . h(kp_u($p)) . '">' . h($t) . '</a>';
     echo '</nav></div></header><div class="wrap">';
-    if (KP_DEMO && kp_lang() !== 'ja') echo '<div class="demo">' . h(kp_t('demo_bar')) . '</div>';
+    if (KP_DEMO && kp_lang() !== 'ja' && !in_array($_GET['p'] ?? '', array('m', 'mdoc'), true)) echo '<div class="demo">' . h(kp_t('demo_bar')) . '</div>';
+    elseif (KP_DEMO && in_array($_GET['p'] ?? '', array('m', 'mdoc', 'mk'), true)) echo '<div class="demo">' . h(kp_mt('demo')) . '</div>';
     elseif (KP_DEMO) echo '<div class="demo">これはデモです。NFT は' . h(kp_chain_name()) . 'に本当に発行します' . ((int)KP_CHAIN_ID === 137 ? '（手数料は当社持ち・見本の製品なので実在の製品の証明ではありません）' : '（お金はかかりません）') . '。</div>';
 }
 function kp_foot(): void
@@ -280,13 +284,13 @@ function kp_qr_script(): string
 {
     return '<script src="lib/qrcode.min.js"></script><script>document.querySelectorAll("[data-qr]").forEach(function(el){var q=qrcode(0,"M");q.addData(el.dataset.qr);q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:2})});</script>';
 }
-function kp_verify_url(array $p): string { return kp_abs('v', array('s' => $p['serial'], 'c' => kp_check((string)$p['serial']))); }
+function kp_verify_url(array $p): string { return kp_is_machine($p) ? kp_m_url($p) : kp_abs('v', array('s' => $p['serial'], 'c' => kp_check((string)$p['serial']))); }
 /* NFT の説明（だれでも読める）に載せる照会の URL。照合の記号を入れない（入れると、説明を順に読むだけで QR と同じ照会の URL を集められる） */
 function kp_public_verify_url(array $p): string { return kp_abs('v', array('s' => $p['serial'])); }
 function kp_claim_url(array $p): string { return kp_abs('claim', array('s' => $p['serial'], 'k' => $p['claim_key'])); }
 function kp_event_label(string $k): string
 {
-    return array('issued' => '発行', 'claimed' => '持ち主の登録', 'handed' => '譲渡', 'to_wallet' => '財布へ移動', 'offer' => '譲るリンクを作成', 'warn' => '注意', 'revoked' => '証明書の取り消し', 'restored' => '取り消しを戻した', 'person_erased' => '氏名の消去', 'photo' => '写真の登録')[$k] ?? $k;
+    return array('issued' => '発行', 'claimed' => '持ち主の登録', 'handed' => '譲渡', 'to_wallet' => '財布へ移動', 'offer' => '譲るリンクを作成', 'warn' => '注意', 'revoked' => '証明書の取り消し', 'restored' => '取り消しを戻した', 'person_erased' => '氏名の消去', 'photo' => '写真の登録', 'registered' => '登録', 'shipdocs' => '出荷のときの書類')[$k] ?? $k;
 }
 
 /* ================= 証明書の種類 ================= */
@@ -309,10 +313,14 @@ function kp_kinds(): array
             'cols' => array('event' => '催し', 'date' => '集め終わった日'), 'sample' => ''),
         'goshuin' => array('label' => '御朱印', 'title' => 'デジタル御朱印', 'no' => '御朱印の番号', 'name' => '絵柄の名前', 'issuer' => '発行の窓口', 'found' => '御朱印の授与の記録があります', 'person' => false, 'warn' => false,
             'cols' => array('temple' => '寺社', 'month' => '絵柄の時期', 'date' => '受け取った日'), 'sample' => ''),
+        'machine' => array('label' => '機械', 'title' => '機械の証明書', 'no' => '登録の番号', 'name' => '機械の名前', 'issuer' => '登録の窓口', 'found' => '機械の登録があります', 'person' => false, 'warn' => false,
+            'cols' => array('maker' => 'メーカー', 'model' => '型番', 'no' => '製造番号', 'year' => '製造年'), 'sample' => ''),
     );
 }
 /** 画面のしくみが自動で作る種類（管理画面の登録では選べない・受け取りの QR が無い）。 */
 function kp_auto_kind(string $k): bool { return $k === 'souvenir' || $k === 'goshuin'; }
+/** 管理画面の「証明書」から登録できる種類（機械は、メーカーの画面から登録する）。 */
+function kp_form_kind(string $k): bool { return isset(kp_kinds()[$k]) && !kp_auto_kind($k) && $k !== 'machine'; }
 function kp_kind(array $p): array { $k = kp_kinds(); return $k[$p['kind'] ?? 'product'] ?? $k['product']; }
 function kp_noun(array $p): string { return kp_kind($p)['label']; }
 function kp_is_person(array $p): bool { return (bool)kp_kind($p)['person']; }
@@ -383,9 +391,10 @@ function kp_page_img(): void
 function kp_image_html(array $p): string { $u = kp_image_url($p); return $u !== '' ? '<p style="text-align:center;margin:0 0 12px"><img src="' . h($u) . '" alt="' . h($p['name']) . '" style="max-height:340px;border-radius:12px;border:1px solid var(--line)"></p>' : ''; }
 
 /* ================= 来歴（展示・修復など） ================= */
-function kp_prov_kinds(): array { return array('展示', '修復・手入れ', '鑑定・確認', '掲載', '受賞', '保管・点検', 'その他'); }
-function kp_demo_prov(): array
+function kp_prov_kinds(array $p = array()): array { return kp_is_machine($p) ? array('据え付け', '点検', '修理', '部品の交換', '改造', '移設', 'その他') : array('展示', '修復・手入れ', '鑑定・確認', '掲載', '受賞', '保管・点検', 'その他'); }
+function kp_demo_prov(array $p = array()): array
 {
+    if (kp_is_machine($p)) return array(array('据え付け', date('Y-m-d'), '据え付けと試運転に立ち会った（見本）'), array('点検', date('Y-m-d'), '1年の点検。油を替え、異音が無いことを確かめた（見本）'), array('部品の交換', date('Y-m-d'), 'ベルトを新しいものに交換した（見本）'));
     return array(array('展示', '2026-10-05', '見本の画廊「くらげの間」の企画展に出品'), array('修復・手入れ', '2026-11-12', '額を取り替え、表面のほこりを取った（見本）'), array('保管・点検', '2026-12-01', '保管の状態を確かめ、傷みが無いことを記録（見本）'));
 }
 /** 出来事の日。年だけ・年月だけでもよい。未来の日は受け付けない。 */
@@ -398,9 +407,9 @@ function kp_prov_date(string $s): ?string
 /** 来歴を1行足す。書いたあとは直せない（誤りは取り消しの印を付け、元の文も残す）。返り値はエラー文か '' */
 function kp_prov_add(array $p, string $by, string $author, ?int $ownerId): string
 {
-    if (KP_DEMO) { $d = kp_demo_prov()[(int)($_POST['preset'] ?? -1)] ?? null; if (!$d) return 'デモでは、用意した文から選んでください。'; [$kind, $on, $body] = $d; }
+    if (KP_DEMO) { $d = kp_demo_prov($p)[(int)($_POST['preset'] ?? -1)] ?? null; if (!$d) return 'デモでは、用意した文から選んでください。'; [$kind, $on, $body] = $d; }
     else { $kind = (string)($_POST['pkind'] ?? ''); $on = kp_norm((string)($_POST['on'] ?? '')); $body = kp_norm((string)($_POST['body'] ?? '')); }
-    if (!in_array($kind, kp_prov_kinds(), true)) return '種類を選んでください。';
+    if (!in_array($kind, kp_prov_kinds($p), true)) return '種類を選んでください。';
     if (kp_prov_date($on) === null) return '日付は 2026・2026-12・2026-12-01 のどれかの形で、今日までの日を入れてください。';
     if ($body === '' || $author === '') return '書いた人と内容を入れてください。';
     $s = kp_db()->prepare('SELECT COUNT(*) FROM provenance WHERE product_id = ?' . ($ownerId ? ' AND owner_id = ' . $ownerId : '')); $s->execute(array($p['id']));
@@ -417,22 +426,22 @@ function kp_prov_html(array $p, bool $admin = false): string
     foreach ($rows as $r) {
         $void = $r['voided_at'] !== null;
         $o .= '<li' . ($void ? ' style="opacity:.65"' : '') . '><b>' . h($r['happened_on']) . '　' . h($r['kind']) . '</b> ' . ($void ? '<s>' . h($r['body']) . '</s> <span class="tag ng">取り消し</span>' : h($r['body']))
-            . ' ' . ($r['written_by'] === 'owner' ? '<span class="tag warn">持ち主の記入</span>' : '<span class="tag ok">発行元の記入</span>')
+            . ' ' . ($r['written_by'] === 'owner' ? '<span class="tag warn">持ち主の記入</span>' : ($r['written_by'] === 'maker' ? '<span class="tag ok">メーカーの記入</span>' : '<span class="tag ok">発行元の記入</span>'))
             . '<small>書いた人: ' . h($r['author']) . '　書いた日時: ' . h(substr((string)$r['created_at'], 0, 16)) . ($r['written_by'] === 'owner' ? '（発行元は内容を確かめていません）' : '') . ($void ? '　取り消した日時: ' . h(substr((string)$r['voided_at'], 0, 16)) : '') . '</small>'
             . ($admin && !$void ? '<form method="post" style="margin-top:4px">' . kp_csrf() . '<input type="hidden" name="act" value="prov_void"><input type="hidden" name="pv" value="' . (int)$r['id'] . '"><button class="btn sm gray">取り消しの印を付ける</button></form>' : '') . '</li>';
     }
     return $o . '</ol>';
 }
-function kp_prov_form(bool $issuer): string
+function kp_prov_form(bool $issuer, array $p = array()): string
 {
     $f = '<form method="post">' . kp_csrf() . '<input type="hidden" name="act" value="prov">';
     if ($issuer) $f .= '<label class="f" for="pa">書いた人（担当者の名前や部署・照会のページに出ます）</label><input type="text" id="pa" name="author" maxlength="40"' . (KP_DEMO ? ' value="見本の担当者" readonly' : ' required') . '>';
     if (KP_DEMO) {
         $f .= '<label class="f" for="pp">内容（デモでは用意した文から選びます）</label><select id="pp" name="preset">';
-        foreach (kp_demo_prov() as $i => $d) $f .= '<option value="' . $i . '">' . h($d[1] . ' ' . $d[0] . '：' . $d[2]) . '</option>';
+        foreach (kp_demo_prov($p) as $i => $d) $f .= '<option value="' . $i . '">' . h($d[1] . ' ' . $d[0] . '：' . $d[2]) . '</option>';
         $f .= '</select>';
     } else {
-        $f .= '<label class="f" for="pk">種類</label><select id="pk" name="pkind">'; foreach (kp_prov_kinds() as $k) $f .= '<option>' . h($k) . '</option>';
+        $f .= '<label class="f" for="pk">種類</label><select id="pk" name="pkind">'; foreach (kp_prov_kinds($p) as $k) $f .= '<option>' . h($k) . '</option>';
         $f .= '</select><label class="f" for="po">出来事の日（2026・2026-12・2026-12-01 のどれか）</label><input type="text" id="po" name="on" maxlength="10" value="' . date('Y-m-d') . '"><label class="f" for="pb">内容（人の名前や住所を書かない）</label><textarea id="pb" name="body" maxlength="300" required></textarea>';
     }
     return $f . '<div class="row"><button class="btn ghost">来歴に足す</button></div><p class="mut" style="margin-top:6px">足した行は直せません。誤りには取り消しの印を付け、元の文も残します。</p></form>';
@@ -492,7 +501,7 @@ function kp_day(string $s): bool { return (bool)preg_match('/^(\d{4})-(\d{2})-(\
 function kp_admin_nav(string $on): void
 {
     echo '<nav class="tabs noprint" style="margin:12px 0 0">';
-    foreach (array('admin' => '証明書', 'notices' => '持ち主への案内', 'rally' => 'スタンプラリー', 'temples' => '御朱印', 'stamps' => '日時の記録', 'lots' => '産地の記録', 'works' => '作品の登録') as $p => $t) echo '<a class="' . ($p === $on ? 'on' : '') . '" href="' . h(kp_u($p)) . '">' . h($t) . '</a>';
+    foreach (array('admin' => '証明書', 'notices' => '持ち主への案内', 'rally' => 'スタンプラリー', 'temples' => '御朱印', 'stamps' => '日時の記録', 'lots' => '産地の記録', 'works' => '作品の登録', 'mk' => '機械・メーカー') as $p => $t) echo '<a class="' . ($p === $on ? 'on' : '') . '" href="' . h(kp_u($p)) . '">' . h($t) . '</a>';
     echo '</nav>';
 }
 
@@ -502,6 +511,7 @@ function kp_page_item(): void
 {
     $p = kp_admin_item((int)($_GET['id'] ?? 0)); $msg = ''; $err = '';
     if (!$p) { http_response_code(404); kp_head('証明書｜Kurage 製品パスポート'); kp_top('admin'); echo '<div class="err">見つかりません。</div>'; kp_foot(); return; }
+    if (kp_is_machine($p)) { header('Location: ' . kp_mku('machine', array('id' => $p['id']))); exit; }
     $db = kp_db(); $id = (int)$p['id'];
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $act = (string)($_POST['act'] ?? '');
@@ -557,7 +567,7 @@ function kp_page_cert(): void
     $p = null;
     if (isset($_GET['t'])) { $o = kp_owner_by_token((string)$_GET['t']); if ($o && (int)$o['active']) $p = kp_product_id((int)$o['product_id']); }
     elseif (kp_is_admin()) $p = kp_admin_item((int)($_GET['id'] ?? 0));
-    if (!$p || kp_revoked($p)) { http_response_code(404); kp_head('証明書｜Kurage 製品パスポート'); kp_top(''); echo '<div class="err">この証明書は出せません（見つからないか、取り消されています）。</div>'; kp_foot(); return; }
+    if (!$p || kp_revoked($p) || kp_no_nft($p)) { http_response_code(404); kp_head('証明書｜Kurage 製品パスポート'); kp_top(''); echo '<div class="err">この証明書は出せません（見つからないか、取り消されています）。</div>'; kp_foot(); return; }
     $k = kp_kind($p); $a = kp_attrs($p); $text = ''; $who = $p['person'] !== '' ? '上記の方が「' : 'この証明書を受け取った方が「';
     if ($p['kind'] === 'completion') $text = $who . $p['name'] . '」を修了したことを証します。';
     elseif ($p['kind'] === 'award') $text = $who . $p['name'] . '」において' . (isset($a['賞']) ? '「' . $a['賞'] . '」を受賞' : '優れた成績を収め') . 'されたことを証します。';
@@ -773,11 +783,12 @@ function kp_demo_seed(PDO $db): void
         foreach (array(array('次の個展のご案内（見本）', "作品をお持ちの方を、初日の前日の内覧にご招待します（見本の案内です）。", 'artwork', 0), array('来年の新酒の先行のご案内（見本）', "この限定酒をお持ちの方に、来年の新酒のお知らせを先にお届けします（見本の案内です）。", 'limited', 1), array('次の催しのご案内（見本）', "スタンプを集めてくださった方に、次の催しをお知らせします（見本の案内です）。", 'souvenir', 0)) as $x)
             $db->prepare('INSERT INTO notices (title, body, url, kind, lot, name, alcohol, starts_on, ends_on, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')->execute(array($x[0], $x[1], '', $x[2], '', '', $x[3], date('Y-m-d'), '', kp_now()));
     }
-    kp_kiroku_seed($db); kp_goshuin_seed($db);
+    kp_kiroku_seed($db); kp_goshuin_seed($db); kp_machine_seed($db);
 }
 
 require __DIR__ . '/kpassport_kiroku.php';
 require __DIR__ . '/kpassport_goshuin.php';
+require __DIR__ . '/kpassport_machine.php';
 /* ================= 入口 ================= */
 if (PHP_SAPI === 'cli') { exit(kp_cli($argv)); }
 ob_start();
@@ -810,6 +821,9 @@ switch ($p) {
     case 'gdesk': kp_page_gdesk(); break;
     case 'gs': kp_page_goshuin(); break;
     case 'gb': kp_page_gbook(); break;
+    case 'm': kp_page_machine(); break;
+    case 'mdoc': kp_page_mdoc(); break;
+    case 'mk': kp_page_mk(); break;
     case 'logout': $_SESSION = array(); header('Location: ' . kp_u()); break;
     default: kp_page_home();
 }
@@ -843,6 +857,7 @@ function kp_page_verify(): void
            . '<div class="card"><p>この製造番号は、' . h(KP_ORG_NAME) . ' の本物の登録にありません。番号の読み間違い・打ち間違いでなければ、本物ではないおそれがあります。</p><p class="mut">お買い求めのお店か、' . h(KP_ORG_NAME) . ' にお問い合わせください。</p></div>';
         kp_foot(); return;
     }
+    if (kp_is_machine($p)) { kp_m_verify($p); return; }
     $st = kp_scan_stats((int)$p['id']); $k = kp_kind($p); $lb = $k['label'];
     $owner = kp_owner_of((int)$p['id']);
     $chain = kp_chain_owner($p);
@@ -874,7 +889,7 @@ function kp_owner_text(array $p, ?array $owner, ?array $chain): string
     if (kp_is_person($p)) return $owner ? '<span class="tag ok">本人が受け取り済み</span> <span class="mut">（' . h(substr((string)$owner['created_at'], 0, 10)) . '）</span>' : '<span class="tag">まだ受け取りの登録はありません</span>';
     if ($chain && !$chain['custody']) return '<span class="tag ok">持ち主の財布にあります</span> <code>' . h(kp_short_addr($chain['owner'])) . '</code>';
     if ($owner) return '<span class="tag ok">持ち主が登録済み</span> ' . h($owner['label'] !== '' ? mb_substr($owner['label'], 0, 1) . '＊＊ さん' : '') . '<span class="mut">（' . h(substr((string)$owner['created_at'], 0, 10)) . ' から・NFT は ' . h(KP_ORG_NAME) . ' が預かり）</span>';
-    return $p['token_id'] === null ? '<span class="tag">証明書の発行前</span>' : '<span class="tag">まだ持ち主の登録はありません</span>';
+    return $p['token_id'] === null && !kp_no_nft($p) ? '<span class="tag">証明書の発行前</span>' : '<span class="tag">まだ持ち主の登録はありません</span>';
 }
 function kp_timeline(array $p): void
 {
@@ -912,7 +927,7 @@ function kp_page_claim(): void
             $label = trim(mb_substr(kp_norm((string)($_POST['label'] ?? '')), 0, 30));
             $email = trim(mb_substr(kp_norm((string)($_POST['email'] ?? '')), 0, 120));
             if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $err = 'メールアドレスの形が違います。';
-            elseif ($p['token_id'] === null && !($r = kp_issue($p))['ok']) $err = '証明書の発行ができませんでした（' . $r['error'] . '）。時間をおいてお試しください。';
+            elseif ($p['token_id'] === null && !kp_no_nft($p) && !($r = kp_issue($p))['ok']) $err = '証明書の発行ができませんでした（' . $r['error'] . '）。時間をおいてお試しください。';
             else {
                 $t = kp_rand(20);
                 try {
@@ -931,9 +946,9 @@ function kp_page_claim(): void
            . '<label class="f" for="email">メールアドレス（任意・自分のページの URL をなくしたときの連絡用）</label><input type="email" id="email" name="email" maxlength="120" autocomplete="email"><div class="row"><button class="btn big">受け取る</button></div></form></div>';
         kp_foot(); return;
     }
-    echo '<div class="card"><h1>持ち主として登録する</h1><p>' . h($p['name']) . ' の持ち主として、あなたを登録します。登録すると、この' . h($lb) . 'の証明書（NFT）の持ち主になり、照会のページに「持ち主が登録済み」と出ます。</p>'
-       . '<p class="mut">NFT は、あなたが財布（MetaMask など）を作るまで ' . h(KP_ORG_NAME) . ' が預かります。財布がなくても、持ち主のページから譲ることができます。</p>'
-       . '<form method="post">' . kp_csrf() . '<label class="f" for="label">お名前（ニックネームで可・照会のページには頭の1文字だけ出ます）</label><input type="text" id="label" name="label" maxlength="30">'
+    echo '<div class="card"><h1>持ち主として登録する</h1><p>' . h($p['name']) . ' の持ち主として、あなたを登録します。' . (kp_no_nft($p) ? '登録すると、機械のページに「持ち主の登録があります」と出て、持ち主だけの書類と記録を開けます。中古で売るときは、持ち主のページから次の会社へ引き継げます。</p>' : '登録すると、この' . h($lb) . 'の証明書（NFT）の持ち主になり、照会のページに「持ち主が登録済み」と出ます。</p>'
+       . '<p class="mut">NFT は、あなたが財布（MetaMask など）を作るまで ' . h(KP_ORG_NAME) . ' が預かります。財布がなくても、持ち主のページから譲ることができます。</p>')
+       . '<form method="post">' . kp_csrf() . '<label class="f" for="label">' . (kp_is_machine($p) ? '会社か担当の方の名前（機械のページには出ません）' : 'お名前（ニックネームで可・照会のページには頭の1文字だけ出ます）') . '</label><input type="text" id="label" name="label" maxlength="30">'
        . '<label class="f" for="email">メールアドレス（任意・持ち主のページの URL をなくしたときの連絡用）</label><input type="email" id="email" name="email" maxlength="120" autocomplete="email">'
        . '<div class="row"><button class="btn big">持ち主として登録する</button></div></form></div>';
     kp_foot();
@@ -973,7 +988,7 @@ function kp_page_owner(): void
         elseif ($person && ($_POST['act'] ?? '') === 'show') {
             kp_db()->prepare('UPDATE products SET person_show = ? WHERE id = ?')->execute(array(kp_show_in(), $p['id'])); $p = kp_product_id((int)$p['id']); $msg = '氏名の公開の範囲を変えました：' . kp_show_levels()[(int)$p['person_show']];
         } elseif (($_POST['act'] ?? '') === 'prov' && !$person && !$rev && KP_OWNER_NOTES) {
-            $err = kp_prov_add($p, 'owner', ((string)$o['label'] !== '' ? mb_substr((string)$o['label'], 0, 1) . '＊＊ さん' : '持ち主') . '（持ち主）', (int)$o['id']); if ($err === '') $msg = '来歴に足しました。照会のページに「持ち主の記入」として出ます。';
+            $err = kp_prov_add($p, 'owner', ((string)$o['label'] !== '' ? mb_substr((string)$o['label'], 0, 1) . '＊＊ さん' : '持ち主') . '（持ち主）', (int)$o['id']); if ($err === '') $msg = kp_is_machine($p) ? '記録に足しました。「持ち主の記入」として残ります。' : '来歴に足しました。照会のページに「持ち主の記入」として出ます。';
         } elseif ($rev || ($person && in_array($_POST['act'] ?? '', array('offer', 'wallet'), true))) {
             $err = $rev ? 'この証明書は取り消されているため、操作できません。' : '氏名の入る証明書は、譲ったり財布へ移したりできません。';
         } elseif ($held && in_array($_POST['act'] ?? '', array('offer', 'wallet'), true)) {
@@ -1017,19 +1032,21 @@ function kp_page_owner(): void
     echo ($msg ? '<div class="ok-msg">' . h($msg) . '</div>' : '') . ($err ? '<div class="err">' . h($err) . '</div>' : '');
     echo kp_notices_html($p) . '<div class="card">' . kp_image_html($p) . '<h1>' . h($p['name'] !== '' ? $p['name'] : $p['serial']) . ($person ? ' の' . h(kp_noun($p)) : ' の持ち主のページ') . '</h1><dl class="kv"><dt>' . h(kp_kind($p)['no']) . '</dt><dd>' . h($p['serial']) . '</dd>';
     foreach (kp_attrs($p) as $l => $v) echo '<dt>' . h($l) . '</dt><dd>' . h($v) . '</dd>';
-    echo '<dt>証明書</dt><dd>' . kp_nft_link($p) . '</dd>'
-       . '<dt>' . ($person ? '受け取った人' : '持ち主') . '</dt><dd>' . h($person ? ($p['person'] !== '' ? $p['person'] . ' さん' : 'あなた') : ($o['label'] !== '' ? $o['label'] . ' さん' : 'あなた')) . '（' . h(substr((string)$o['created_at'], 0, 10)) . ' から）</dd><dt>NFT の場所</dt><dd>'
-       . ($chain && !$chain['custody'] ? 'あなたの財布 <code>' . h(kp_short_addr($chain['owner'])) . '</code>' : h(KP_ORG_NAME) . ' が預かり中') . '</dd></dl>'
-       . '<p style="margin-top:10px"><a href="' . h(kp_u('v', array('s' => $p['serial'], 'c' => kp_check((string)$p['serial'])))) . '">照会のページ（だれでも見られるページ）を見る</a>' . (!$rev && $p['kind'] !== 'product' ? '　<a href="' . h(kp_u('cert', array('t' => $t))) . '">証明書を印刷する</a>' : '') . '</p></div>';
+    $nn = kp_no_nft($p); $mc = kp_is_machine($p);
+    echo ($nn ? '' : '<dt>証明書</dt><dd>' . kp_nft_link($p) . '</dd>')
+       . '<dt>' . ($person ? '受け取った人' : '持ち主') . '</dt><dd>' . h($person ? ($p['person'] !== '' ? $p['person'] . ' さん' : 'あなた') : ($o['label'] !== '' ? $o['label'] . ' さん' : 'あなた')) . '（' . h(substr((string)$o['created_at'], 0, 10)) . ' から）</dd>' . ($nn ? '' : '<dt>NFT の場所</dt><dd>'
+       . ($chain && !$chain['custody'] ? 'あなたの財布 <code>' . h(kp_short_addr($chain['owner'])) . '</code>' : h(KP_ORG_NAME) . ' が預かり中') . '</dd>') . '</dl>'
+       . '<p style="margin-top:10px"><a href="' . h($mc ? kp_u('m', array('k' => $p['mkey'])) : kp_u('v', array('s' => $p['serial'], 'c' => kp_check((string)$p['serial'])))) . '">' . ($mc ? '機械のページ' : '照会のページ') . '（だれでも見られるページ）を見る</a>' . (!$rev && !$nn && $p['kind'] !== 'product' ? '　<a href="' . h(kp_u('cert', array('t' => $t))) . '">証明書を印刷する</a>' : '') . '</p></div>';
     if ($person) {
         echo '<div class="card"><h2>氏名の公開</h2><form method="post">' . kp_csrf() . '<input type="hidden" name="act" value="show">' . kp_show_form((int)$p['person_show']) . '<button class="btn ghost">この範囲にする</button></form></div>'
            . '<div class="card"><p class="mut">この' . h(kp_noun($p)) . 'はあなたの記録なので、ほかの人に譲ったり、自分の財布へ移したりはできません。NFT は ' . h(KP_ORG_NAME) . ' が預かります。氏名を消してほしいときは、' . h(KP_ORG_NAME) . ' に連絡してください。</p></div>';
         kp_timeline($p); kp_foot(); return;
     }
+    if ($mc) echo '<div class="card"><h2>取扱説明書・書類</h2>' . kp_m_docs_html($p, $t) . '</div>';
     if ($rev) { kp_timeline($p); kp_foot(); return; }
     $pv = kp_prov_html($p);
     $canWrite = KP_OWNER_NOTES && !kp_auto_kind((string)$p['kind']);
-    if ($pv !== '' || $canWrite) echo '<div class="card"><h2>来歴</h2>' . ($pv !== '' ? $pv : '<p class="mut">まだありません。</p>') . ($canWrite ? '<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:4px">' . kp_prov_form(false) . '</div>' : '') . '</div>';
+    if ($pv !== '' || $canWrite) echo '<div class="card"><h2>' . ($mc ? '修理・点検などの記録' : '来歴') . '</h2>' . ($pv !== '' ? $pv : '<p class="mut">まだありません。</p>') . ($canWrite ? '<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:4px">' . kp_prov_form(false, $p) . '</div>' : '') . '</div>';
     if ($held) {
         echo '<div class="card"><h2>譲ること・財布へ移すこと</h2><p class="mut">' . ($chain && !$chain['custody'] ? 'NFT は、すでにあなたの財布にあります。この御朱印は、寺社の決まりで、このシステムから譲ることはできません。財布の中の NFT の動きは、このシステムでは止められません。' : 'この御朱印は、寺社の決まりで、譲るリンクを作ったり、自分の財布へ移したりできません。NFT は ' . h(KP_ORG_NAME) . ' が預かっています。') . '</p></div>';
         kp_timeline($p); kp_foot(); return;
@@ -1037,7 +1054,7 @@ function kp_page_owner(): void
     // 譲る
     $code = (string)($_SESSION['kp_offer_' . $o['id']] ?? '');
     if ($code !== '') { $s = kp_db()->prepare('SELECT used_at FROM offers WHERE code = ?'); $s->execute(array($code)); if ($s->fetchColumn() !== null) $code = ''; }
-    echo '<div class="card"><h2>譲る（中古で売る・あげる）</h2>';
+    echo '<div class="card"><h2>' . ($mc ? '次の会社へ引き継ぐ（中古で売る・譲る）' : '譲る（中古で売る・あげる）') . '</h2>';
     if ($chain && !$chain['custody']) echo '<p class="mut">NFT はあなたの財布にあります。譲るときは、財布から相手の財布へ NFT を送ってください。送ると、照会のページの持ち主も自動で変わります。</p>';
     elseif ($code !== '') { $u = kp_abs('take', array('x' => $code)); echo '<p>このリンクを次の持ち主に渡してください。開いて「受け取る」を押すと、持ち主が変わります。</p><p><code>' . h($u) . '</code></p><div data-qr="' . h($u) . '" style="width:170px"></div>' . kp_qr_script(); }
     else echo '<p class="mut">譲るリンクを作り、次の持ち主に渡します。相手が受け取ると、あなたの持ち主の登録は終わり、このページは使えなくなります。</p><form method="post">' . kp_csrf() . '<input type="hidden" name="act" value="offer"><button class="btn ghost">譲るリンクを作る</button></form>';
@@ -1087,16 +1104,16 @@ function kp_page_take(): void
                     $t = kp_rand(20);
                     $db->prepare('INSERT INTO owners (product_id, token, label, email, created_at) VALUES (?,?,?,?,?)')->execute(array($p['id'], $t, $label, $email, kp_now()));
                     $db->commit();
-                    kp_event((int)$p['id'], 'handed', '前の持ち主から次の持ち主へ（NFT は ' . KP_ORG_NAME . ' が預かり）');
+                    kp_event((int)$p['id'], 'handed', '前の持ち主から次の持ち主へ' . ($p['token_id'] !== null ? '（NFT は ' . KP_ORG_NAME . ' が預かり）' : ''));
                     kp_owner_cookie((int)$p['id'], $t);
                     header('Location: ' . kp_u('o', array('t' => $t, 'new' => 1))); exit;
                 }
             }
         }
     }
-    echo ($err ? '<div class="err">' . h($err) . '</div>' : '') . '<div class="card"><h1>' . h($p['name'] !== '' ? $p['name'] : $p['serial']) . ' を受け取る</h1><dl class="kv"><dt>' . h(kp_kind($p)['no']) . '</dt><dd>' . h($p['serial']) . '</dd><dt>証明書</dt><dd>' . kp_nft_link($p) . '</dd></dl>'
+    echo ($err ? '<div class="err">' . h($err) . '</div>' : '') . '<div class="card"><h1>' . h($p['name'] !== '' ? $p['name'] : $p['serial']) . ' を受け取る</h1><dl class="kv"><dt>' . h(kp_kind($p)['no']) . '</dt><dd>' . h($p['serial']) . '</dd>' . (kp_no_nft($p) ? '' : '<dt>証明書</dt><dd>' . kp_nft_link($p) . '</dd>') . '</dl>'
        . '<p style="margin-top:8px">「受け取る」を押すと、あなたが新しい持ち主になり、前の持ち主の登録は終わります。</p><form method="post">' . kp_csrf()
-       . '<label class="f" for="label">お名前（ニックネームで可）</label><input type="text" id="label" name="label" maxlength="30"><label class="f" for="email">メールアドレス（任意）</label><input type="email" id="email" name="email" maxlength="120">'
+       . '<label class="f" for="label">' . (kp_is_machine($p) ? '会社か担当の方の名前（機械のページには出ません）' : 'お名前（ニックネームで可）') . '</label><input type="text" id="label" name="label" maxlength="30"><label class="f" for="email">メールアドレス（任意）</label><input type="email" id="email" name="email" maxlength="120">'
        . '<div class="row"><button class="btn big">受け取る</button></div></form></div>';
     kp_foot();
 }
@@ -1156,7 +1173,7 @@ function kp_demo_id(): string
     return $c;
 }
 
-function kp_kind_options(): string { $o = ''; foreach (kp_kinds() as $k => $v) if (!kp_auto_kind($k)) $o .= '<option value="' . $k . '">' . h($k === 'product' ? $v['label'] : $v['title']) . '</option>'; return $o; }
+function kp_kind_options(): string { $o = ''; foreach (kp_kinds() as $k => $v) if (kp_form_kind($k)) $o .= '<option value="' . $k . '">' . h($k === 'product' ? $v['label'] : $v['title']) . '</option>'; return $o; }
 function kp_page_admin(): void
 {
     $db = kp_db(); $msg = ''; $err = '';
@@ -1165,7 +1182,7 @@ function kp_page_admin(): void
         $act = (string)($_POST['act'] ?? '');
         if (!kp_csrf_ok()) $err = '画面を開き直してから、もう一度お試しください。';
         elseif (KP_DEMO && $act === 'demo') {
-            $kind = (string)($_POST['kind'] ?? 'product'); if (!isset(kp_kinds()[$kind]) || kp_auto_kind($kind)) $kind = 'product';
+            $kind = (string)($_POST['kind'] ?? 'product'); if (!kp_form_kind($kind)) $kind = 'product';
             if (($err = kp_demo_over()) === '') {
                 [$nm, $person, $attrs, $img] = kp_demo_sample($kind); $pre = array('product' => 'KP', 'artwork' => 'ART', 'limited' => 'LTD', 'completion' => 'CMP', 'award' => 'AWD')[$kind];
                 $serial = $pre . '-DEMO-' . date('ymd') . '-' . strtoupper(substr(kp_rand(4), 0, 6));
@@ -1175,7 +1192,7 @@ function kp_page_admin(): void
                 else { kp_demo_count(); header('Location: ' . kp_u('labels', array('id' => $pid))); exit; }
             }
         } elseif (!KP_DEMO && $act === 'add') {
-            $n = 0; $skip = 0; $bad = 0; $kind = (string)($_POST['kind'] ?? 'product'); if (!isset(kp_kinds()[$kind]) || kp_auto_kind($kind)) $kind = 'product';
+            $n = 0; $skip = 0; $bad = 0; $kind = (string)($_POST['kind'] ?? 'product'); if (!kp_form_kind($kind)) $kind = 'product';
             $heads = array_merge(array('製造番号', '証明書番号', '番号', 'serial'), array_column(kp_kinds(), 'no'));
             $lines = preg_split('/\r\n|\r|\n/', (string)($_POST['csv'] ?? ''));
             if (!empty($_FILES['file']['tmp_name']) && is_uploaded_file($_FILES['file']['tmp_name'])) {
@@ -1195,10 +1212,10 @@ function kp_page_admin(): void
             $msg = $n . ' 件を登録しました。' . ($skip ? '（' . $skip . ' 件は、登録済み・番号が空・番号が128文字を超える、のどれかのため飛ばしました）' : '') . ($bad ? '（' . $bad . ' 件は、番号・名前・項目に氏名が入っているため登録していません。そこは NFT の説明に出るので、氏名は氏名の欄だけに入れてください）' : '') . '続けて「NFT を発行する」を押してください。';
         } elseif (!KP_DEMO && $act === 'issue') {
             $done = 0; $fail = '';
-            foreach ($db->query('SELECT * FROM products WHERE token_id IS NULL ORDER BY id LIMIT 20')->fetchAll() as $row) {
+            foreach ($db->query('SELECT * FROM products WHERE token_id IS NULL AND no_nft = 0 ORDER BY id LIMIT 20')->fetchAll() as $row) {
                 $r = kp_issue($row); if ($r['ok']) $done++; else { $fail = $r['error']; break; }
             }
-            $left = (int)$db->query('SELECT COUNT(*) FROM products WHERE token_id IS NULL')->fetchColumn();
+            $left = (int)$db->query('SELECT COUNT(*) FROM products WHERE token_id IS NULL AND no_nft = 0')->fetchColumn();
             if ($fail !== '') $err = $done . ' 件を発行したところで止まりました（' . $fail . '）。';
             else $msg = $done . ' 件の NFT を発行しました。' . ($left ? '残り ' . $left . ' 件。もう一度押すと続きを発行します（1回に20件まで）。' : '');
         }
@@ -1212,7 +1229,7 @@ function kp_page_admin(): void
            . '<form method="post" onsubmit="this.querySelector(\'button\').disabled=true;this.querySelector(\'button\').textContent=\'NFT を発行しています…\'">' . kp_csrf() . '<input type="hidden" name="act" value="demo"><label class="f" for="dk">証明書の種類</label><select id="dk" name="kind">' . kp_kind_options() . '</select><div class="row"></div><button class="btn big">見本を出荷する（NFT を発行）</button></form></div>';
         $s = $db->prepare('SELECT * FROM products WHERE demo_by = ? ORDER BY id DESC LIMIT 20'); $s->execute(array($demo)); $rows = $s->fetchAll();
     } else {
-        $left = (int)$db->query('SELECT COUNT(*) FROM products WHERE token_id IS NULL')->fetchColumn();
+        $left = (int)$db->query('SELECT COUNT(*) FROM products WHERE token_id IS NULL AND no_nft = 0')->fetchColumn();
         echo '<div class="card"><h1>製品を登録する・証明書を作る</h1><p class="mut">種類を選び、1行に1つ、下に出る並びで入れるか、同じ形の CSV（UTF-8・Shift_JIS）を選んでください。登録済みの番号は飛ばします。</p>'
            . '<form method="post" enctype="multipart/form-data">' . kp_csrf() . '<input type="hidden" name="act" value="add"><label class="f" for="ak">証明書の種類</label><select id="ak" name="kind">' . kp_kind_options() . '</select><p style="margin:8px 0 4px">並び：<code id="ak-c">' . h(kp_csv_columns('product')) . '</code></p><textarea name="csv" id="ak-t" placeholder="' . h(kp_kinds()['product']['sample']) . '"></textarea><p class="mut">氏名は、修了証・表彰状の氏名の欄だけに入れてください。ほかの項目は NFT の説明に出ます（メモは管理画面だけ）。</p><label class="f" for="file">CSV ファイル</label><input type="file" id="file" name="file" accept=".csv,.txt,text/csv"><div class="row"><button class="btn">登録する</button></div></form></div><script>(function(){var d=' . json_encode(array_map(fn($k) => array(kp_csv_columns($k), kp_kinds()[$k]['sample']), array_combine(array_keys(kp_kinds()), array_keys(kp_kinds()))), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . ',s=document.getElementById("ak");s.onchange=function(){document.getElementById("ak-c").textContent=d[s.value][0];document.getElementById("ak-t").placeholder=d[s.value][1]};s.onchange()})();</script>'
            . '<div class="card"><h2>NFT を発行する</h2><p>発行していない証明書：<b>' . $left . '</b> 件</p><form method="post">' . kp_csrf() . '<input type="hidden" name="act" value="issue"><button class="btn ghost"' . ($left ? '' : ' disabled') . '>NFT を発行する（20件ずつ）</button></form>'
@@ -1225,7 +1242,7 @@ function kp_page_admin(): void
     if (!$rows) echo '<p class="mut">まだありません。</p>';
     else {
         echo '<div class="scroll-x"><table style="min-width:620px"><tr><th>番号</th><th>種類</th><th>名前</th><th>NFT</th><th>持ち主</th><th></th></tr>';
-        foreach ($rows as $r) { $o = kp_owner_of((int)$r['id']); echo '<tr><td style="word-break:break-all">' . h($r['serial']) . '</td><td>' . h(kp_noun($r)) . (kp_revoked($r) ? ' <span class="tag ng">取り消し</span>' : '') . '</td><td>' . h($r['name'] . ($r['person'] !== '' ? '／' . $r['person'] : '')) . '</td><td>' . ($r['token_id'] !== null ? '#' . (int)$r['token_id'] : '<span class="mut">未発行</span>') . '</td><td>' . ($o ? '<span class="tag ok">登録済み</span>' : '<span class="mut">なし</span>') . '</td><td style="white-space:nowrap"><a href="' . h(kp_u('labels', array('id' => $r['id']))) . '">QR</a>　<a href="' . h(kp_u('item', array('id' => $r['id']))) . '">' . (kp_is_person($r) ? '開く' : '来歴') . '</a></td></tr>'; }
+        foreach ($rows as $r) { $o = kp_owner_of((int)$r['id']); echo '<tr><td style="word-break:break-all">' . h($r['serial']) . '</td><td>' . h(kp_noun($r)) . (kp_revoked($r) ? ' <span class="tag ng">取り消し</span>' : '') . '</td><td>' . h($r['name'] . ($r['person'] !== '' ? '／' . $r['person'] : '')) . '</td><td>' . ($r['token_id'] !== null ? '#' . (int)$r['token_id'] : '<span class="mut">' . (kp_no_nft($r) ? '発行しない' : '未発行') . '</span>') . '</td><td>' . ($o ? '<span class="tag ok">登録済み</span>' : '<span class="mut">なし</span>') . '</td><td style="white-space:nowrap"><a href="' . h(kp_u('labels', array('id' => $r['id']))) . '">QR</a>　<a href="' . h(kp_u('item', array('id' => $r['id']))) . '">' . (kp_is_person($r) ? '開く' : '来歴') . '</a></td></tr>'; }
         echo '</table></div>';
     }
     if (!KP_DEMO) echo '<p style="margin:10px 0 0"><a href="' . h(kp_u('labels')) . '">QR をまとめて印刷する（発行済み・最新100件）</a>　<a href="' . h(kp_u('logout')) . '">管理を終わる</a></p>';
@@ -1238,7 +1255,7 @@ function kp_page_labels(): void
     $db = kp_db();
     if (isset($_GET['id'])) {
         $s = $db->prepare('SELECT * FROM products WHERE id = ?' . (KP_DEMO ? ' AND demo_by = ?' : '')); $s->execute(KP_DEMO ? array((int)$_GET['id'], kp_demo_id()) : array((int)$_GET['id'])); $rows = $s->fetchAll();
-    } else $rows = KP_DEMO ? array() : $db->query("SELECT * FROM products WHERE token_id IS NOT NULL AND kind NOT IN ('souvenir','goshuin') AND revoked_at IS NULL ORDER BY id DESC LIMIT 100")->fetchAll();
+    } else $rows = KP_DEMO ? array() : $db->query("SELECT * FROM products WHERE token_id IS NOT NULL AND kind NOT IN ('souvenir','goshuin','machine') AND revoked_at IS NULL ORDER BY id DESC LIMIT 100")->fetchAll();
     kp_head('QR｜Kurage 製品パスポート'); kp_top('admin');
     if (!$rows) { echo '<div class="err">見つかりません。</div>'; kp_foot(); return; }
     if (count($rows) === 1) {
