@@ -251,7 +251,7 @@ function kp_top(string $on = ''): void
     if (kp_lang() === 'ja') foreach (array('' => '照会する', 'admin' => KP_DEMO ? '出荷（デモ）' : '管理') + (KP_DEMO || kp_m_num('SELECT COUNT(*) FROM makers') ? array('mk' => 'メーカーの方') : array()) as $p => $t) echo '<a class="' . ($p === $on ? 'on' : '') . '" href="' . h(kp_u($p)) . '">' . h($t) . '</a>';
     echo '</nav></div></header><div class="wrap">';
     if (KP_DEMO && kp_lang() !== 'ja' && !in_array($_GET['p'] ?? '', array('m', 'mdoc'), true)) echo '<div class="demo">' . h(kp_t('demo_bar')) . '</div>';
-    elseif (KP_DEMO && in_array($_GET['p'] ?? '', array('m', 'mdoc', 'mk'), true)) echo '<div class="demo">' . h(kp_mt('demo')) . '</div>';
+    elseif (KP_DEMO && kp_m_ctx()) echo '<div class="demo">' . h(kp_mt('demo')) . '</div>';
     elseif (KP_DEMO) echo '<div class="demo">これはデモです。NFT は' . h(kp_chain_name()) . 'に本当に発行します' . ((int)KP_CHAIN_ID === 137 ? '（手数料は当社持ち・見本の製品なので実在の製品の証明ではありません）' : '（お金はかかりません）') . '。</div>';
 }
 function kp_foot(): void

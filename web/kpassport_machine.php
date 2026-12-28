@@ -80,6 +80,13 @@ function kp_m_own(string $t, int $id): ?array
     if (KP_DEMO && $t === 'products' && !in_array($r['demo_by'], array('seed', kp_demo_id()), true)) return null;
     return $r;
 }
+/** いま開いているのが、機械の画面（機械の受け取り・持ち主・引き継ぎも）か。デモの帯の文を選ぶのに使う。 */
+function kp_m_ctx(): bool
+{
+    $g = fn(string $k) => is_string($_GET[$k] ?? null) ? $_GET[$k] : ''; $p = $g('p'); if (in_array($p, array('m', 'mdoc', 'mk'), true)) return true;
+    $r = $p === 'claim' || $p === 'v' ? kp_product(kp_norm($g('s'))) : ($p === 'o' ? kp_m_one('SELECT p.* FROM products p JOIN owners o ON o.product_id = p.id WHERE o.token = ?', array($g('t'))) : ($p === 'take' ? kp_m_one('SELECT p.* FROM products p JOIN offers f ON f.product_id = p.id WHERE f.code = ?', array($g('x'))) : null));
+    return $r !== null && kp_is_machine($r) && kp_no_nft($r);
+}
 /** デモでは、見本と自分が足した分だけ。 */
 function kp_m_demo_where(): string { return KP_DEMO ? " AND demo_by IN ('seed', " . kp_db()->quote(kp_demo_id()) . ')' : ''; }
 function kp_m_actor(): string { $s = kp_m_scope(); return $s === 0 ? KP_ORG_NAME : (string)(kp_m_maker($s)['name'] ?? ''); }
